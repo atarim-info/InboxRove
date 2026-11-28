@@ -1,0 +1,11 @@
+# Local secrets. Never commit these.
+.env
+spike/**/.env
+
+# Probe output
+spike/imap-probe/report-*.txt
+spike/imap-probe/report-*.json
+
+# Python
+__pycache__/
+*.py[kc]
