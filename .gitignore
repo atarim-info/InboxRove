@@ -1,5 +1,15 @@
+# Node and TypeScript
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
 # Local secrets. Never commit these.
 .env
+.env.*
+!.env.example
 spike/**/.env
 
 # Probe output

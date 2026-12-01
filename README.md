@@ -21,6 +21,22 @@ Planning stage. This repository currently contains an initial README; applicatio
 
 The canonical PRD, detailed design and decision register are maintained under `InboxRove/` in the owner's separate Documentation repository. Those private planning artifacts are not mirrored here.
 
+## Develop
+
+Prerequisites:
+
+- Node.js `22.23.1` (see `.nvmrc`)
+- `pnpm` `9.15.0` (see `packageManager` in `package.json`)
+
+Verify a clean checkout with:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
 ## License
 
 Copyright 2026 InboxRove contributors.

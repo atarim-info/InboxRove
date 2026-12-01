@@ -1,0 +1,32 @@
+{
+  "name": "inboxrove",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.23.1 <23",
+    "pnpm": ">=9.15.0 <10"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:integration": "echo \"No integration tests configured yet (added in T1.3)\"",
+    "test:e2e": "echo \"No e2e tests configured yet (added in T6)\"",
+    "dev": "echo \"No dev servers configured yet (added in T1.3+)\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
