@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:integration": "echo \"No integration tests configured yet (added in T1.3)\"",
     "test:e2e": "echo \"No e2e tests configured yet (added in T6)\"",
+    "license:check": "node scripts/check-licenses.mjs",
     "dev": "echo \"No dev servers configured yet (added in T1.3+)\""
   },
   "devDependencies": {
