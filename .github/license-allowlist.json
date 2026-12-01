@@ -1,0 +1,7 @@
+{
+  "approved": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"],
+  "transitiveDevExceptions": {
+    "BlueOak-1.0.0": ["@isaacs/nonrecursive-glob-match", "minimatch"],
+    "MPL-2.0": ["lightningcss", "lightningcss-*"]
+  }
+}

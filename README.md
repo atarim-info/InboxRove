@@ -1,5 +1,7 @@
 # InboxRove
 
+[![CI](https://github.com/atarim-info/InboxRove/actions/workflows/ci.yml/badge.svg)](https://github.com/atarim-info/InboxRove/actions/workflows/ci.yml)
+
 **All your inboxes. One view.**
 
 InboxRove is a planned client/server application with web and Android clients for monitoring multiple email accounts in one place.
