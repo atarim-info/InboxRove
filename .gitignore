@@ -1,9 +1,21 @@
+# Node and TypeScript
 node_modules/
 dist/
 coverage/
-.env
-.env.*
-!.env.example
 *.log
 .DS_Store
 Thumbs.db
+
+# Local secrets. Never commit these.
+.env
+.env.*
+!.env.example
+spike/**/.env
+
+# Probe output
+spike/imap-probe/report-*.txt
+spike/imap-probe/report-*.json
+
+# Python
+__pycache__/
+*.py[kc]
