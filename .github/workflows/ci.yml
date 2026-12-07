@@ -60,8 +60,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Start local dev services
+        run: pnpm dev:up
+
+      - name: Seed test IMAP mailboxes
+        run: pnpm dev:seed
+
       - name: Integration tests
         run: pnpm test:integration
+
+      - name: Stop local dev services
+        if: always()
+        run: pnpm dev:down
 
   secret-scan:
     name: Secret scan
