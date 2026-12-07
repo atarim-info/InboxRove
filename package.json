@@ -16,9 +16,12 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "test:integration": "echo \"No integration tests configured yet (added in T1.3)\"",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "echo \"No e2e tests configured yet (added in T6)\"",
     "license:check": "node scripts/check-licenses.mjs",
+    "dev:up": "docker compose -f infra/compose.dev.yaml up -d --wait",
+    "dev:down": "docker compose -f infra/compose.dev.yaml down -v",
+    "dev:seed": "pnpm --filter @inboxrove/test-kit build && node scripts/dev-seed.mjs",
     "dev": "echo \"No dev servers configured yet (added in T1.3+)\""
   },
   "devDependencies": {

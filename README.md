@@ -39,6 +39,24 @@ pnpm typecheck
 pnpm test
 ```
 
+## Local services
+
+Start the single-node MongoDB replica set and GreenMail test IMAP server with Docker:
+
+```bash
+pnpm dev:up
+pnpm dev:seed
+pnpm test:integration
+```
+
+Stop and remove the local containers and volumes:
+
+```bash
+pnpm dev:down
+```
+
+Seeded dev test accounts (`alice@example.test` and `bob@example.test`) use fake credentials only for local testing.
+
 ## License
 
 Copyright 2026 InboxRove contributors.
