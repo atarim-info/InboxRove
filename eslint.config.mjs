@@ -10,6 +10,25 @@ export default tseslint.config(
   {
     rules: {
       "no-console": "error",
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "env",
+          message: "Read settings only through @inboxrove/core config.",
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "packages/core/src/config/**/*.ts",
+      "scripts/**/*.mjs",
+      "**/test/**/*.ts",
+      "vitest*.config.ts",
+    ],
+    rules: {
+      "no-restricted-properties": "off",
     },
   },
 );

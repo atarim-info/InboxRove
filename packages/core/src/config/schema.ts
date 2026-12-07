@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import process from "node:process";
+import { z } from "zod";
+import { StartupConfigError } from "./errors.js";
+
+const SECRET_FILE_KEYS = [
+  "MONGO_URI",
+  "SESSION_SECRET",
+  "ACK_TOKEN_SECRET",
+  "NTFY_TOKEN",
+  "GMAIL_OAUTH_CLIENT_SECRET",
+] as const;
+
+const ConfigSchema = z.object({
+  APP_ROLE: z.enum(["api", "worker"]).default("api"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  HOST: z.string().trim().min(1).default("127.0.0.1"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  MONGO_URI: z.string().trim().min(1),
+  MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(1),
+  VAULT_KEY_FILE: z.string().trim().min(1),
+  SESSION_SECRET: z.string().trim().min(32),
+  ACK_TOKEN_SECRET: z.string().trim().min(32),
+  POLL_INTERVAL_SECONDS: z.coerce.number().int().min(60).default(300),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
+  NTFY_URL: z.string().url().optional(),
+  NTFY_TOPIC: z.string().trim().min(1).optional(),
+  NTFY_TOKEN: z.string().trim().min(1).optional(),
+  GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
+  GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GMAIL_OAUTH_REDIRECT_URI: z.string().url().optional(),
+});
+
+export type AppConfig = z.infer<typeof ConfigSchema>;
+
+function readSecretFile(filePath: string, keyName: string): string {
+  try {
+    const value = readFileSync(filePath, "utf8").trim();
+    if (!value) {
+      throw new StartupConfigError(
+        "SECRET_FILE_ERROR",
+        `Secret file for ${keyName} is empty: ${filePath}`,
+      );
+    }
+    return value;
+  } catch (err) {
+    if (err instanceof StartupConfigError) {
+      throw err;
+    }
+    throw new StartupConfigError(
+      "SECRET_FILE_ERROR",
+      `Cannot read secret file for ${keyName}: ${filePath}`,
+    );
+  }
+}
+
+export function resolveEnvWithSecretFiles(
+  rawEnv: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const resolved: Record<string, string | undefined> = { ...rawEnv };
+
+  for (const key of SECRET_FILE_KEYS) {
+    const fileKey = `${key}_FILE`;
+    const filePath = resolved[fileKey];
+    if (filePath && filePath.trim().length > 0 && !resolved[key]) {
+      resolved[key] = readSecretFile(filePath.trim(), key);
+    }
+  }
+
+  return resolved;
+}
+
+export function loadConfig(
+  rawEnv: Readonly<Record<string, string | undefined>> = process.env,
+): AppConfig {
+  const resolved = resolveEnvWithSecretFiles(rawEnv);
+  const parsed = ConfigSchema.safeParse(resolved);
+
+  if (!parsed.success) {
+    const fields = parsed.error.issues.map((issue) => issue.path.join(".") || "root").join(", ");
+    throw new StartupConfigError(
+      "CONFIG_VALIDATION_ERROR",
+      `Invalid configuration for field(s): ${fields}`,
+    );
+  }
+
+  return parsed.data;
+}
