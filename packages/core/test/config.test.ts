@@ -1,0 +1,131 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { StartupConfigError, loadConfig, verifyStartup } from "../src/index.js";
+
+const tempDirs: string[] = [];
+
+function makeTempFile(name: string, content: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "inboxrove-config-"));
+  tempDirs.push(dir);
+  const filePath = join(dir, name);
+  writeFileSync(filePath, content, "utf8");
+  return filePath;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("configuration and fail-closed startup", () => {
+  it("starts with valid configuration, key file, and matching schema version", async () => {
+    const keyFile = makeTempFile("vault.key", "k".repeat(64));
+    const result = await verifyStartup(
+      { readSchemaVersion: async () => 1 },
+      {
+        APP_ROLE: "api",
+        MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+        VAULT_KEY_FILE: keyFile,
+        SESSION_SECRET: "s".repeat(32),
+        ACK_TOKEN_SECRET: "a".repeat(32),
+      },
+    );
+
+    expect(result.schemaVersion).toBe(1);
+    expect(result.config.APP_ROLE).toBe("api");
+    expect(result.config.PORT).toBe(3000);
+    expect(result.config.WORKER_CONCURRENCY).toBe(4);
+  });
+
+  it("loads secrets from *_FILE paths", async () => {
+    const keyFile = makeTempFile("vault.key", "k".repeat(64));
+    const sessionFile = makeTempFile("session.secret", "x".repeat(40));
+    const ackFile = makeTempFile("ack.secret", "y".repeat(40));
+
+    const config = loadConfig({
+      APP_ROLE: "worker",
+      MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+      VAULT_KEY_FILE: keyFile,
+      SESSION_SECRET_FILE: sessionFile,
+      ACK_TOKEN_SECRET_FILE: ackFile,
+    });
+
+    expect(config.APP_ROLE).toBe("worker");
+    expect(config.SESSION_SECRET).toBe("x".repeat(40));
+    expect(config.ACK_TOKEN_SECRET).toBe("y".repeat(40));
+  });
+
+  it("fails with CONFIG_VALIDATION_ERROR when SESSION_SECRET is missing", async () => {
+    const keyFile = makeTempFile("vault.key", "k".repeat(64));
+
+    await expect(
+      verifyStartup(
+        { readSchemaVersion: async () => 1 },
+        {
+          MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+          VAULT_KEY_FILE: keyFile,
+          ACK_TOKEN_SECRET: "a".repeat(32),
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "StartupConfigError",
+      code: "CONFIG_VALIDATION_ERROR",
+    });
+  });
+
+  it("fails with KEY_FILE_ERROR when VAULT_KEY_FILE does not exist", async () => {
+    await expect(
+      verifyStartup(
+        { readSchemaVersion: async () => 1 },
+        {
+          MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+          VAULT_KEY_FILE: "/nonexistent/path/vault.key",
+          SESSION_SECRET: "s".repeat(32),
+          ACK_TOKEN_SECRET: "a".repeat(32),
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "StartupConfigError",
+      code: "KEY_FILE_ERROR",
+    });
+  });
+
+  it("fails with KEY_FILE_ERROR when VAULT_KEY_FILE is too short", async () => {
+    const keyFile = makeTempFile("vault.key", "too-short");
+
+    await expect(
+      verifyStartup(
+        { readSchemaVersion: async () => 1 },
+        {
+          MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+          VAULT_KEY_FILE: keyFile,
+          SESSION_SECRET: "s".repeat(32),
+          ACK_TOKEN_SECRET: "a".repeat(32),
+        },
+      ),
+    ).rejects.toBeInstanceOf(StartupConfigError);
+  });
+
+  it("fails with SCHEMA_VERSION_MISMATCH when database schema version differs", async () => {
+    const keyFile = makeTempFile("vault.key", "k".repeat(64));
+
+    await expect(
+      verifyStartup(
+        { readSchemaVersion: async () => 99 },
+        {
+          MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+          VAULT_KEY_FILE: keyFile,
+          SESSION_SECRET: "s".repeat(32),
+          ACK_TOKEN_SECRET: "a".repeat(32),
+          EXPECTED_SCHEMA_VERSION: "1",
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "StartupConfigError",
+      code: "SCHEMA_VERSION_MISMATCH",
+    });
+  });
+});
