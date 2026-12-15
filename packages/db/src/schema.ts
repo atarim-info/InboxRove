@@ -1,0 +1,232 @@
+import type { IndexDescription } from "mongodb";
+
+export const CURRENT_SCHEMA_VERSION = 1;
+
+export const COLLECTIONS = {
+  owner: "owner",
+  mailAccount: "mail_account",
+  mailMessage: "mail_message",
+  messageIdentity: "message_identity",
+  syncCheckpoint: "sync_checkpoint",
+  syncStage: "sync_stage",
+  systemMeta: "system_meta",
+} as const;
+
+export interface CollectionSchemaSpec {
+  readonly name: string;
+  readonly validator: Record<string, unknown>;
+  readonly indexes: readonly IndexDescription[];
+}
+
+export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
+  {
+    name: COLLECTIONS.owner,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id", "issuer", "subject", "created_at"],
+        properties: {
+          id: { bsonType: "string" },
+          issuer: { bsonType: "string" },
+          subject: { bsonType: "string" },
+          password_hash: { bsonType: "string" },
+          created_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { id: 1 }, name: "uid_owner_id", unique: true },
+      { key: { issuer: 1, subject: 1 }, name: "uid_owner_identity", unique: true },
+    ],
+  },
+  {
+    name: COLLECTIONS.mailAccount,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "id",
+          "owner_id",
+          "connector_kind",
+          "label",
+          "lifecycle_state",
+          "generation",
+          "fence_revision",
+          "sync_sequence",
+          "ack_sequence",
+        ],
+        properties: {
+          id: { bsonType: "string" },
+          owner_id: { bsonType: "string" },
+          connector_kind: { enum: ["imap", "gmail"] },
+          label: { bsonType: "string" },
+          lifecycle_state: {
+            enum: ["active", "paused", "reauthorization_required", "deleting"],
+          },
+          generation: { bsonType: "int" },
+          fence_revision: { bsonType: "int" },
+          sync_sequence: { bsonType: "long" },
+          ack_sequence: { bsonType: "long" },
+          next_due_at: { bsonType: ["date", "null"] },
+          last_success_at: { bsonType: ["date", "null"] },
+        },
+      },
+    },
+    indexes: [
+      { key: { id: 1 }, name: "uid_account_id", unique: true },
+      {
+        key: { owner_id: 1, lifecycle_state: 1, next_due_at: 1 },
+        name: "idx_account_schedule",
+      },
+    ],
+  },
+  {
+    name: COLLECTIONS.mailMessage,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "id",
+          "owner_id",
+          "account_id",
+          "source_epoch",
+          "source_key",
+          "received_at",
+          "first_observed_at",
+          "from",
+          "to",
+          "subject",
+          "unread",
+          "first_seen_sequence",
+        ],
+        properties: {
+          id: { bsonType: "string" },
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          source_epoch: { bsonType: "string" },
+          source_key: { bsonType: "string" },
+          received_at: { bsonType: "date" },
+          first_observed_at: { bsonType: "date" },
+          from: { bsonType: "string" },
+          to: { bsonType: "string" },
+          subject: { bsonType: "string" },
+          snippet: { bsonType: "string" },
+          unread: { bsonType: "bool" },
+          first_seen_sequence: { bsonType: "long" },
+        },
+      },
+    },
+    indexes: [
+      { key: { id: 1 }, name: "uid_message_id", unique: true },
+      {
+        key: { account_id: 1, source_epoch: 1, source_key: 1 },
+        name: "uid_message_source",
+        unique: true,
+      },
+      {
+        key: { owner_id: 1, received_at: -1, id: -1 },
+        name: "idx_message_list",
+      },
+      {
+        key: { owner_id: 1, account_id: 1, received_at: -1, id: -1 },
+        name: "idx_message_account_list",
+      },
+      {
+        key: { from: "text", to: "text", subject: "text" },
+        name: "idx_message_search",
+      },
+    ],
+  },
+  {
+    name: COLLECTIONS.messageIdentity,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "owner_id",
+          "account_id",
+          "source_epoch",
+          "source_key",
+          "first_observed_at",
+          "first_seen_sequence",
+        ],
+        additionalProperties: false,
+        properties: {
+          _id: {},
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          source_epoch: { bsonType: "string" },
+          source_key: { bsonType: "string" },
+          first_observed_at: { bsonType: "date" },
+          first_seen_sequence: { bsonType: "long" },
+        },
+      },
+    },
+    indexes: [
+      {
+        key: { account_id: 1, source_epoch: 1, source_key: 1 },
+        name: "uid_identity_source",
+        unique: true,
+      },
+      { key: { owner_id: 1, account_id: 1 }, name: "idx_identity_owner_account" },
+    ],
+  },
+  {
+    name: COLLECTIONS.syncCheckpoint,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["owner_id", "account_id", "generation", "mode", "source_epoch"],
+        properties: {
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          generation: { bsonType: "int" },
+          mode: { enum: ["baseline", "incremental"] },
+          source_epoch: { bsonType: "string" },
+        },
+      },
+    },
+    indexes: [
+      { key: { account_id: 1 }, name: "uid_checkpoint_account", unique: true },
+      { key: { owner_id: 1, account_id: 1 }, name: "idx_checkpoint_owner" },
+    ],
+  },
+  {
+    name: COLLECTIONS.syncStage,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["owner_id", "account_id", "generation", "scan_id", "page_index"],
+        properties: {
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          generation: { bsonType: "int" },
+          scan_id: { bsonType: "string" },
+          page_index: { bsonType: "int" },
+        },
+      },
+    },
+    indexes: [
+      {
+        key: { account_id: 1, generation: 1, scan_id: 1, page_index: 1 },
+        name: "uid_stage_page",
+        unique: true,
+      },
+    ],
+  },
+  {
+    name: COLLECTIONS.systemMeta,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["_id", "version", "updated_at"],
+        properties: {
+          _id: { bsonType: "string" },
+          version: { bsonType: "int" },
+          updated_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [],
+  },
+];
