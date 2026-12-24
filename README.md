@@ -34,6 +34,7 @@ Verify a clean checkout with:
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test
