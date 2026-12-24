@@ -53,6 +53,8 @@ If the restore is not safe, the command pauses every active account, prints `mod
 | `ledger_invalid` | The deletion ledger file is damaged. | Repair or replace the file and run the restore again.                          |
 | `restore_failed` | `mongorestore` did not finish.       | Read the error above the message. Correct the cause and run the restore again. |
 
+If the command prints `Accounts can still be active`, it could not reach the database after three attempts, so it did not pause the accounts. Do not start the API or the worker. Check the database and run the restore again.
+
 If you cannot recover the ledger, do not resume the accounts. First compare them with the accounts that you disconnected after the backup.
 
 ## Restore drill

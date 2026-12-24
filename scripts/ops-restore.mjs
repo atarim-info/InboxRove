@@ -26,14 +26,21 @@ try {
   closeSync(input);
 }
 
-const result = await connectAndReconcile(mongoUri, dbName, ledgerFile, restored);
-if (result.mode === "reconciled") {
-  process.stdout.write(
-    `Restore complete for ${dbName}: mode=reconciled, purgedAccounts=${result.purgedAccounts}\n`,
-  );
-} else {
+try {
+  const result = await connectAndReconcile(mongoUri, dbName, ledgerFile, restored);
+  if (result.mode === "reconciled") {
+    process.stdout.write(
+      `Restore complete for ${dbName}: mode=reconciled, purgedAccounts=${result.purgedAccounts}\n`,
+    );
+  } else {
+    process.stderr.write(
+      `Restore for ${dbName} needs the owner: mode=maintenance, reason=${result.reason}, pausedAccounts=${result.pausedAccounts}. See docs/runbook/backup-restore.md.\n`,
+    );
+    process.exitCode = 1;
+  }
+} catch (err) {
   process.stderr.write(
-    `Restore for ${dbName} needs the owner: mode=maintenance, reason=${result.reason}, pausedAccounts=${result.pausedAccounts}. See docs/runbook/backup-restore.md.\n`,
+    `Could not finish the restore for ${dbName}: ${err instanceof Error ? err.message : String(err)}\nAccounts can still be active. Do not start the API or the worker. Run the restore again.\n`,
   );
   process.exitCode = 1;
 }

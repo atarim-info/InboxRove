@@ -143,14 +143,41 @@ export async function reconcileRestoredDatabase(
   return { mode: "reconciled", purgedAccounts: purged.deletedCount };
 }
 
-/** Runs after mongorestore, also when it failed: a partial restore can revive accounts. */
+const RECONCILE_ATTEMPTS = 3;
+
+/**
+ * Runs after mongorestore, also when it failed: a partial restore can revive accounts.
+ * Tries again after an error, because until this succeeds the accounts can be active.
+ * Each step can safely run more than once.
+ */
 export async function connectAndReconcile(
   mongoUri: string,
   dbName: string,
   ledgerPath: string,
   restoreSucceeded: boolean,
 ): Promise<ReconcileResult> {
-  const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 5_000 });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await reconcileOnce(mongoUri, dbName, ledgerPath, restoreSucceeded);
+    } catch (err) {
+      if (attempt >= RECONCILE_ATTEMPTS) {
+        throw err;
+      }
+    }
+  }
+}
+
+async function reconcileOnce(
+  mongoUri: string,
+  dbName: string,
+  ledgerPath: string,
+  restoreSucceeded: boolean,
+): Promise<ReconcileResult> {
+  // The driver waits 30 seconds for a stalled connection by default.
+  const client = new MongoClient(mongoUri, {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 5_000,
+  });
   try {
     await client.connect();
     const db = client.db(dbName);

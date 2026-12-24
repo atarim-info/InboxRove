@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -7,6 +8,7 @@ import { Int32, Long, MongoClient, type Db } from "mongodb";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   COLLECTIONS,
+  connectAndReconcile,
   migrateDatabase,
   reconcileRestoredDatabase,
   recordAccountDeletion,
@@ -161,7 +163,51 @@ describe("Backup and restore with deletion ledger integration", () => {
     });
 
     expect(restore.status, restore.output).not.toBe(0);
+    expect(await lifecycleStates(), restore.output).toEqual({ "acct-1": "paused" });
+  }, 60_000);
+
+  it("tries again when the first connection after the restore fails", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
+    const target = new URL(mongoUri);
+    const startedAt = Date.now();
+    // Drops every connection for longer than one connection attempt, then forwards.
+    const proxy = createServer((socket) => {
+      if (Date.now() - startedAt < 6_000) {
+        socket.destroy();
+        return;
+      }
+      const upstream = connect(Number(target.port || 27017), target.hostname);
+      socket.on("error", () => upstream.destroy());
+      upstream.on("error", () => socket.destroy());
+      socket.pipe(upstream).pipe(socket);
+    });
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+    const port = (proxy.address() as AddressInfo).port;
+
+    try {
+      const uri = `mongodb://127.0.0.1:${port}/?directConnection=true`;
+      expect(await connectAndReconcile(uri, testDbName, ledgerPath, false)).toMatchObject({
+        mode: "maintenance",
+        reason: "restore_failed",
+      });
+    } finally {
+      proxy.close();
+    }
     expect(await lifecycleStates()).toEqual({ "acct-1": "paused" });
+  }, 60_000);
+
+  it("warns that accounts can still be active when it cannot reach the database", () => {
+    const backupFile = join(tempDir, "unreachable.archive.gz");
+    writeFileSync(backupFile, "not an archive");
+
+    const restore = runOps("ops:restore", {
+      BACKUP_FILE: backupFile,
+      DELETION_LEDGER_FILE: ledgerPath,
+      MONGO_URI: "mongodb://127.0.0.1:1/?directConnection=true",
+    });
+
+    expect(restore.status, restore.output).toBe(1);
+    expect(restore.output).toContain("Accounts can still be active");
   }, 60_000);
 
   it("keeps the previous backup when a new backup fails", () => {
