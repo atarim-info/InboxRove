@@ -1,12 +1,20 @@
 import { closeSync, mkdirSync, openSync, renameSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
-import { runMongoTool } from "./mongo-tools.mjs";
+import { prepareBackup } from "../packages/db/dist/index.js";
+import { readMongoUri, runMongoTool } from "./mongo-tools.mjs";
 
-const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
+const mongoUri = readMongoUri();
 const dbName = process.env.MONGO_DB_NAME ?? "inboxrove";
 const outFile = resolve(process.cwd(), process.env.BACKUP_FILE ?? "backups/inboxrove.archive.gz");
 const partialFile = `${outFile}.partial`;
+const ledgerFile = resolve(
+  process.cwd(),
+  process.env.DELETION_LEDGER_FILE ?? "secrets/deletion-ledger.json",
+);
+
+// Stops here, before the previous backup changes, if the database has no collections.
+await prepareBackup(mongoUri, dbName, ledgerFile);
 
 mkdirSync(dirname(outFile), { recursive: true });
 

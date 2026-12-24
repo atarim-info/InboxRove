@@ -9,14 +9,14 @@
 
 ## Settings
 
-| Variable               | Default                                     | Description                          |
-| ---------------------- | ------------------------------------------- | ------------------------------------ |
-| `MONGO_URI`            | `mongodb://127.0.0.1:27017/?replicaSet=rs0` | Database to back up or restore.      |
-| `MONGO_DB_NAME`        | `inboxrove`                                 | Database name.                       |
-| `BACKUP_FILE`          | `backups/inboxrove.archive.gz`              | Backup file to write or read.        |
-| `DELETION_LEDGER_FILE` | `secrets/deletion-ledger.json`              | Deletion ledger file (restore only). |
+| Variable               | Default                                     | Description                                                  |
+| ---------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| `MONGO_URI`            | `mongodb://127.0.0.1:27017/?replicaSet=rs0` | Database to back up or restore. `MONGO_URI_FILE` also works. |
+| `MONGO_DB_NAME`        | `inboxrove`                                 | Database name.                                               |
+| `BACKUP_FILE`          | `backups/inboxrove.archive.gz`              | Backup file to write or read.                                |
+| `DELETION_LEDGER_FILE` | `secrets/deletion-ledger.json`              | Deletion ledger file.                                        |
 
-The commands use `mongodump` and `mongorestore` from the MongoDB Database Tools. If the tools are not installed, the commands use the `mongo` container in `infra/compose.dev.yaml`. They do this only for a local `MONGO_URI` without a login. For any other database, install the tools.
+The commands use `mongodump` and `mongorestore` from the MongoDB Database Tools. If the tools are not installed, the commands use the `mongo` container in `infra/compose.dev.yaml`. They do this only for a local `MONGO_URI` without a login, on the port that the container publishes (`MONGO_PORT`, default `27017`). For any other database, install the tools.
 
 ## Backup
 
@@ -24,7 +24,9 @@ The commands use `mongodump` and `mongorestore` from the MongoDB Database Tools.
 BACKUP_FILE=backups/inboxrove-2026-12-01.archive.gz pnpm ops:backup
 ```
 
-If the backup fails, the command exits with an error and keeps the previous file.
+If the backup fails, the command exits with an error and keeps the previous file. A database without collections is a failure.
+
+If no account was ever disconnected, the backup creates an empty deletion ledger file.
 
 ## Restore
 
@@ -42,6 +44,8 @@ If the backup fails, the command exits with an error and keeps the previous file
 3. Check that the output contains `mode=reconciled`. The command has then removed every account in the deletion ledger.
 4. Run `pnpm db:migrate`. An older backup can have an older schema version.
 5. Start the API and the worker.
+
+If the command prints `No documents were restored`, the database name did not match the backup. Check `MONGO_DB_NAME` and `BACKUP_FILE`.
 
 ## Maintenance mode
 

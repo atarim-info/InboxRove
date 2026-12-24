@@ -62,6 +62,37 @@ export function readDeletionLedgerFile(ledgerPath: string): DeletionLedgerFile |
   return { entries };
 }
 
+/**
+ * Runs before a backup. Refuses a database without collections, such as a mistyped name.
+ * Creates an empty ledger file only if no account was ever disconnected, so that a lost
+ * ledger stays an error.
+ */
+export async function prepareBackup(
+  mongoUri: string,
+  dbName: string,
+  ledgerPath: string,
+): Promise<void> {
+  const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 5_000 });
+  try {
+    await client.connect();
+    const db = client.db(dbName);
+    if ((await db.listCollections().toArray()).length === 0) {
+      throw new Error(`Database ${dbName} has no collections. Check MONGO_DB_NAME.`);
+    }
+    const deletions = await db.collection(COLLECTIONS.deletionLedger).countDocuments();
+    if (deletions === 0 && !existsSync(ledgerPath)) {
+      mkdirSync(dirname(ledgerPath), { recursive: true });
+      writeFileSync(ledgerPath, JSON.stringify({ entries: [] }, null, 2) + "\n", {
+        encoding: "utf8",
+        mode: 0o600,
+        flag: "wx",
+      });
+    }
+  } finally {
+    await client.close();
+  }
+}
+
 async function upsertLedgerRow(db: Db, entry: DeletionLedgerEntry): Promise<void> {
   await db.collection(COLLECTIONS.deletionLedger).updateOne(
     { account_id: entry.accountId },
@@ -182,7 +213,13 @@ async function reconcileOnce(
     await client.connect();
     const db = client.db(dbName);
     const result = await reconcileRestoredDatabase(db, ledgerPath);
-    return restoreSucceeded ? result : await enterMaintenance(db, "restore_failed");
+    if (restoreSucceeded) {
+      return result;
+    }
+    // A missing or damaged ledger already paused the accounts. Keep that count.
+    return result.mode === "maintenance"
+      ? { ...result, reason: "restore_failed" }
+      : await enterMaintenance(db, "restore_failed");
   } finally {
     await client.close();
   }

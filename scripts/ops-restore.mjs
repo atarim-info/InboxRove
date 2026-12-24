@@ -2,9 +2,9 @@ import { closeSync, openSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { connectAndReconcile } from "../packages/db/dist/index.js";
-import { runMongoTool } from "./mongo-tools.mjs";
+import { readMongoUri, runMongoTool } from "./mongo-tools.mjs";
 
-const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
+const mongoUri = readMongoUri();
 const dbName = process.env.MONGO_DB_NAME ?? "inboxrove";
 const inFile = resolve(process.cwd(), process.env.BACKUP_FILE ?? "backups/inboxrove.archive.gz");
 const ledgerFile = resolve(
@@ -15,15 +15,24 @@ const ledgerFile = resolve(
 // Stops here, before any change to the database, if the backup file does not exist.
 const input = openSync(inFile, "r");
 let restored;
+const log = [];
 try {
   restored = runMongoTool(
     "mongorestore",
     mongoUri,
     [`--nsInclude=${dbName}.*`, "--drop", "--gzip", "--archive"],
-    { input },
+    { input, log },
   );
 } finally {
   closeSync(input);
+}
+
+// mongorestore exits 0 when the archive has nothing for this database name.
+if (restored && !/[1-9]\d* document\(s\) restored successfully/.test(log.join(""))) {
+  process.stderr.write(
+    `No documents were restored into ${dbName}. Check MONGO_DB_NAME and BACKUP_FILE.\n`,
+  );
+  process.exit(1);
 }
 
 try {
