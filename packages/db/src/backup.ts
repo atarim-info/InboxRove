@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Db } from "mongodb";
+import { MongoClient, type Db } from "mongodb";
 import { COLLECTIONS } from "./schema.js";
 
 export interface DeletionLedgerEntry {
@@ -13,70 +13,150 @@ export interface DeletionLedgerFile {
   readonly entries: DeletionLedgerEntry[];
 }
 
+export type MaintenanceReason = "ledger_missing" | "ledger_invalid" | "restore_failed";
+
+export type ReconcileResult =
+  | { readonly mode: "reconciled"; readonly purgedAccounts: number }
+  | {
+      readonly mode: "maintenance";
+      readonly reason: MaintenanceReason;
+      readonly pausedAccounts: number;
+    };
+
+// Every collection that holds rows for one account, keyed by account_id.
+const ACCOUNT_DATA_COLLECTIONS = [
+  COLLECTIONS.mailMessage,
+  COLLECTIONS.messageIdentity,
+  COLLECTIONS.syncCheckpoint,
+  COLLECTIONS.syncStage,
+] as const;
+
+function isLedgerEntry(value: unknown): value is DeletionLedgerEntry {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.accountId === "string" &&
+    entry.accountId.length > 0 &&
+    typeof entry.ownerId === "string" &&
+    typeof entry.deletedAt === "string" &&
+    !Number.isNaN(Date.parse(entry.deletedAt))
+  );
+}
+
 export function readDeletionLedgerFile(ledgerPath: string): DeletionLedgerFile | null {
   if (!existsSync(ledgerPath)) {
     return null;
   }
-  const raw = readFileSync(ledgerPath, "utf8");
-  const parsed = JSON.parse(raw) as DeletionLedgerFile;
-  if (!parsed || !Array.isArray(parsed.entries)) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(ledgerPath, "utf8"));
+  } catch {
+    throw new Error(`Invalid deletion ledger, cannot read JSON: ${ledgerPath}`);
+  }
+  const entries = (parsed as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(entries) || !entries.every(isLedgerEntry)) {
     throw new Error(`Invalid deletion ledger format: ${ledgerPath}`);
   }
-  return parsed;
+  return { entries };
 }
 
-export async function recordAccountDeletion(
-  db: Db,
-  ledgerPath: string,
-  entry: { readonly accountId: string; readonly ownerId: string },
-): Promise<void> {
-  const now = new Date();
+async function upsertLedgerRow(db: Db, entry: DeletionLedgerEntry): Promise<void> {
   await db.collection(COLLECTIONS.deletionLedger).updateOne(
     { account_id: entry.accountId },
     {
       $set: {
         account_id: entry.accountId,
         owner_id: entry.ownerId,
-        deleted_at: now,
+        deleted_at: new Date(entry.deletedAt),
       },
     },
     { upsert: true },
   );
+}
 
+export async function recordAccountDeletion(
+  db: Db,
+  ledgerPath: string,
+  account: { readonly accountId: string; readonly ownerId: string },
+): Promise<void> {
+  const entry: DeletionLedgerEntry = {
+    accountId: account.accountId,
+    ownerId: account.ownerId,
+    deletedAt: new Date().toISOString(),
+  };
+  await upsertLedgerRow(db, entry);
+
+  const existing = readDeletionLedgerFile(ledgerPath)?.entries ?? [];
+  const entries = [...existing.filter((e) => e.accountId !== entry.accountId), entry];
+
+  // Write a new file, then rename it. A crash cannot leave a half-written ledger.
   mkdirSync(dirname(ledgerPath), { recursive: true });
-  const existing = readDeletionLedgerFile(ledgerPath) ?? { entries: [] };
-  const filtered = existing.entries.filter((e) => e.accountId !== entry.accountId);
-  filtered.push({
-    accountId: entry.accountId,
-    ownerId: entry.ownerId,
-    deletedAt: now.toISOString(),
+  const partialPath = `${ledgerPath}.partial`;
+  writeFileSync(partialPath, JSON.stringify({ entries }, null, 2) + "\n", {
+    encoding: "utf8",
+    mode: 0o600,
   });
-  writeFileSync(ledgerPath, JSON.stringify({ entries: filtered }, null, 2) + "\n", "utf8");
+  renameSync(partialPath, ledgerPath);
+}
+
+async function enterMaintenance(db: Db, reason: MaintenanceReason): Promise<ReconcileResult> {
+  // Only active accounts sync. Keep the other states, so that a half-finished
+  // disconnect ("deleting") does not become an account that the owner can resume.
+  const paused = await db
+    .collection(COLLECTIONS.mailAccount)
+    .updateMany(
+      { lifecycle_state: "active" },
+      { $set: { lifecycle_state: "paused" }, $inc: { generation: 1 } },
+    );
+  return { mode: "maintenance", reason, pausedAccounts: paused.modifiedCount };
 }
 
 export async function reconcileRestoredDatabase(
   db: Db,
   ledgerPath: string,
-): Promise<{ readonly mode: "reconciled" | "maintenance"; readonly purgedAccounts: number }> {
-  const ledger = readDeletionLedgerFile(ledgerPath);
+): Promise<ReconcileResult> {
+  let ledger: DeletionLedgerFile | null;
+  try {
+    ledger = readDeletionLedgerFile(ledgerPath);
+  } catch {
+    return enterMaintenance(db, "ledger_invalid");
+  }
   if (!ledger) {
-    // Fail closed: pause all accounts so no connector runs until owner reconciles.
-    await db
-      .collection(COLLECTIONS.mailAccount)
-      .updateMany({}, { $set: { lifecycle_state: "paused" }, $inc: { generation: 1 } });
-    return { mode: "maintenance", purgedAccounts: 0 };
+    return enterMaintenance(db, "ledger_missing");
   }
 
   const deletedIds = ledger.entries.map((e) => e.accountId);
-  if (deletedIds.length === 0) {
-    return { mode: "reconciled", purgedAccounts: 0 };
+  const purged = await db
+    .collection(COLLECTIONS.mailAccount)
+    .deleteMany({ id: { $in: deletedIds } });
+  for (const name of ACCOUNT_DATA_COLLECTIONS) {
+    await db.collection(name).deleteMany({ account_id: { $in: deletedIds } });
   }
 
-  await db.collection(COLLECTIONS.mailAccount).deleteMany({ id: { $in: deletedIds } });
-  await db.collection(COLLECTIONS.mailMessage).deleteMany({ account_id: { $in: deletedIds } });
-  await db.collection(COLLECTIONS.messageIdentity).deleteMany({ account_id: { $in: deletedIds } });
-  await db.collection(COLLECTIONS.syncCheckpoint).deleteMany({ account_id: { $in: deletedIds } });
-  await db.collection(COLLECTIONS.syncStage).deleteMany({ account_id: { $in: deletedIds } });
+  // The restore replaced the ledger collection with the older copy from the backup.
+  for (const entry of ledger.entries) {
+    await upsertLedgerRow(db, entry);
+  }
 
-  return { mode: "reconciled", purgedAccounts: deletedIds.length };
+  return { mode: "reconciled", purgedAccounts: purged.deletedCount };
+}
+
+/** Runs after mongorestore, also when it failed: a partial restore can revive accounts. */
+export async function connectAndReconcile(
+  mongoUri: string,
+  dbName: string,
+  ledgerPath: string,
+  restoreSucceeded: boolean,
+): Promise<ReconcileResult> {
+  const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 5_000 });
+  try {
+    await client.connect();
+    const db = client.db(dbName);
+    const result = await reconcileRestoredDatabase(db, ledgerPath);
+    return restoreSucceeded ? result : await enterMaintenance(db, "restore_failed");
+  } finally {
+    await client.close();
+  }
 }

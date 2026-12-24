@@ -22,7 +22,7 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 | `PORT`                      | No       | `3000`        | API listen port (`1..65535`).                                                                   |
 | `MONGO_URI`                 | Yes      | —             | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                              |
 | `MONGO_DB_NAME`             | No       | `inboxrove`   | MongoDB database name.                                                                          |
-| `EXPECTED_SCHEMA_VERSION`   | No       | `1`           | Expected migrated schema version.                                                               |
+| `EXPECTED_SCHEMA_VERSION`   | No       | `2`           | Expected migrated schema version.                                                               |
 | `VAULT_KEY_FILE`            | Yes      | —             | Path to credential encryption key file (min 32 chars).                                          |
 | `SESSION_SECRET`            | Yes      | —             | Cookie session signing secret, min 32 chars (supports `SESSION_SECRET_FILE`).                   |
 | `ACK_TOKEN_SECRET`          | Yes      | —             | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`). |
