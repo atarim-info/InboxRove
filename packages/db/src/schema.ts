@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -9,6 +9,7 @@ export const COLLECTIONS = {
   messageIdentity: "message_identity",
   syncCheckpoint: "sync_checkpoint",
   syncStage: "sync_stage",
+  deletionLedger: "deletion_ledger",
   systemMeta: "system_meta",
 } as const;
 
@@ -213,6 +214,21 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         unique: true,
       },
     ],
+  },
+  {
+    name: COLLECTIONS.deletionLedger,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["account_id", "owner_id", "deleted_at"],
+        properties: {
+          account_id: { bsonType: "string" },
+          owner_id: { bsonType: "string" },
+          deleted_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [{ key: { account_id: 1 }, name: "uid_deletion_account", unique: true }],
   },
   {
     name: COLLECTIONS.systemMeta,

@@ -10,6 +10,10 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+/secrets/
+
+# Local backups contain private mail metadata. Never commit these.
+/backups/
 spike/**/.env
 
 # Probe output

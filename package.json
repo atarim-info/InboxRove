@@ -23,6 +23,8 @@
     "dev:down": "docker compose -f infra/compose.dev.yaml down -v",
     "dev:seed": "pnpm --filter @inboxrove/test-kit build && node scripts/dev-seed.mjs",
     "db:migrate": "pnpm --filter @inboxrove/db build && node scripts/db-migrate.mjs",
+    "ops:backup": "node scripts/ops-backup.mjs",
+    "ops:restore": "pnpm --filter @inboxrove/db build && node scripts/ops-restore.mjs",
     "dev": "echo \"No dev servers configured yet (added in T1.3+)\""
   },
   "devDependencies": {

@@ -1,0 +1,254 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { connect, createServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { Int32, Long, MongoClient, type Db } from "mongodb";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  COLLECTIONS,
+  connectAndReconcile,
+  migrateDatabase,
+  reconcileRestoredDatabase,
+  recordAccountDeletion,
+} from "../../src/index.js";
+
+const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
+const testDbName = "inboxrove_backup_integration_test";
+
+const ACCOUNT_DATA_COLLECTIONS = [
+  COLLECTIONS.mailMessage,
+  COLLECTIONS.messageIdentity,
+  COLLECTIONS.syncCheckpoint,
+  COLLECTIONS.syncStage,
+];
+
+// Runs the same commands that the owner runs, so the drill covers the scripts too.
+function runOps(script: "ops:backup" | "ops:restore", env: Record<string, string>) {
+  const res = spawnSync("pnpm", ["--silent", script], {
+    env: { ...process.env, MONGO_DB_NAME: testDbName, ...env },
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  return { status: res.status, output: `${res.stdout}${res.stderr}` };
+}
+
+function account(id: string, lifecycleState = "active") {
+  return {
+    id,
+    owner_id: "owner-1",
+    connector_kind: "imap",
+    label: id,
+    lifecycle_state: lifecycleState,
+    generation: new Int32(1),
+    fence_revision: new Int32(0),
+    sync_sequence: Long.fromNumber(1),
+    ack_sequence: Long.fromNumber(1),
+  };
+}
+
+async function seedAccountData(db: Db, accountId: string): Promise<void> {
+  const now = new Date();
+  const scope = { owner_id: "owner-1", account_id: accountId };
+  const source = { ...scope, source_epoch: "1", source_key: "uid-1" };
+  await db.collection(COLLECTIONS.mailMessage).insertOne({
+    ...source,
+    id: `m-${accountId}`,
+    received_at: now,
+    first_observed_at: now,
+    from: "a@example.test",
+    to: "b@example.test",
+    subject: "Fixture",
+    unread: true,
+    first_seen_sequence: Long.fromNumber(1),
+  });
+  await db.collection(COLLECTIONS.messageIdentity).insertOne({
+    ...source,
+    first_observed_at: now,
+    first_seen_sequence: Long.fromNumber(1),
+  });
+  await db.collection(COLLECTIONS.syncCheckpoint).insertOne({
+    ...scope,
+    generation: new Int32(1),
+    mode: "incremental",
+    source_epoch: "1",
+  });
+  await db.collection(COLLECTIONS.syncStage).insertOne({
+    ...scope,
+    generation: new Int32(1),
+    scan_id: "scan-1",
+    page_index: new Int32(0),
+  });
+}
+
+describe("Backup and restore with deletion ledger integration", () => {
+  let client: MongoClient;
+  let db: Db;
+  let tempDir: string;
+  let ledgerPath: string;
+
+  beforeAll(async () => {
+    client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 5_000 });
+    await client.connect();
+    db = client.db(testDbName);
+    tempDir = mkdtempSync(join(tmpdir(), "inboxrove-backup-test-"));
+  });
+
+  beforeEach(async () => {
+    await db.dropDatabase();
+    await migrateDatabase(db);
+    ledgerPath = join(mkdtempSync(join(tempDir, "case-")), "deletion-ledger.json");
+  });
+
+  afterAll(async () => {
+    await db.dropDatabase();
+    await client.close();
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  const lifecycleStates = async () =>
+    Object.fromEntries(
+      (await db.collection(COLLECTIONS.mailAccount).find().toArray()).map((a) => [
+        a.id as string,
+        a.lifecycle_state as string,
+      ]),
+    );
+
+  it("keeps a disconnected account deleted through ops:backup and ops:restore", async () => {
+    const accounts = db.collection(COLLECTIONS.mailAccount);
+    await accounts.insertMany([account("acct-keep"), account("acct-del")]);
+    await seedAccountData(db, "acct-keep");
+    await seedAccountData(db, "acct-del");
+
+    const backupDir = mkdtempSync(join(tempDir, "backups-"));
+    const backupFile = join(backupDir, "backup.archive.gz");
+    const env = { BACKUP_FILE: backupFile, DELETION_LEDGER_FILE: ledgerPath };
+
+    const backup = runOps("ops:backup", env);
+    expect(backup.status, backup.output).toBe(0);
+    expect(statSync(backupFile).size).toBeGreaterThan(0);
+    expect(readdirSync(backupDir)).toEqual(["backup.archive.gz"]);
+
+    // The owner disconnects acct-del after the backup.
+    await recordAccountDeletion(db, ledgerPath, { ownerId: "owner-1", accountId: "acct-del" });
+    await accounts.deleteOne({ id: "acct-del" });
+    for (const name of ACCOUNT_DATA_COLLECTIONS) {
+      await db.collection(name).deleteMany({ account_id: "acct-del" });
+    }
+
+    const restore = runOps("ops:restore", env);
+    expect(restore.status, restore.output).toBe(0);
+    expect(restore.output).toContain("mode=reconciled");
+
+    expect(await lifecycleStates()).toEqual({ "acct-keep": "active" });
+    for (const name of ACCOUNT_DATA_COLLECTIONS) {
+      expect(await db.collection(name).distinct("account_id"), name).toEqual(["acct-keep"]);
+    }
+    // mongorestore --drop replaced this collection with the older copy.
+    expect(await db.collection(COLLECTIONS.deletionLedger).distinct("account_id")).toEqual([
+      "acct-del",
+    ]);
+  }, 60_000);
+
+  it("pauses accounts and exits with an error when the archive is damaged", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
+    const backupFile = join(tempDir, "damaged.archive.gz");
+    writeFileSync(backupFile, "not an archive");
+    writeFileSync(ledgerPath, JSON.stringify({ entries: [] }));
+
+    const restore = runOps("ops:restore", {
+      BACKUP_FILE: backupFile,
+      DELETION_LEDGER_FILE: ledgerPath,
+    });
+
+    expect(restore.status, restore.output).not.toBe(0);
+    expect(await lifecycleStates(), restore.output).toEqual({ "acct-1": "paused" });
+  }, 60_000);
+
+  it("tries again when the first connection after the restore fails", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
+    const target = new URL(mongoUri);
+    const startedAt = Date.now();
+    // Drops every connection for longer than one connection attempt, then forwards.
+    const proxy = createServer((socket) => {
+      if (Date.now() - startedAt < 6_000) {
+        socket.destroy();
+        return;
+      }
+      const upstream = connect(Number(target.port || 27017), target.hostname);
+      socket.on("error", () => upstream.destroy());
+      upstream.on("error", () => socket.destroy());
+      socket.pipe(upstream).pipe(socket);
+    });
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+    const port = (proxy.address() as AddressInfo).port;
+
+    try {
+      const uri = `mongodb://127.0.0.1:${port}/?directConnection=true`;
+      expect(await connectAndReconcile(uri, testDbName, ledgerPath, false)).toMatchObject({
+        mode: "maintenance",
+        reason: "restore_failed",
+      });
+    } finally {
+      proxy.close();
+    }
+    expect(await lifecycleStates()).toEqual({ "acct-1": "paused" });
+  }, 60_000);
+
+  it("warns that accounts can still be active when it cannot reach the database", () => {
+    const backupFile = join(tempDir, "unreachable.archive.gz");
+    writeFileSync(backupFile, "not an archive");
+
+    const restore = runOps("ops:restore", {
+      BACKUP_FILE: backupFile,
+      DELETION_LEDGER_FILE: ledgerPath,
+      MONGO_URI: "mongodb://127.0.0.1:1/?directConnection=true",
+    });
+
+    expect(restore.status, restore.output).toBe(1);
+    expect(restore.output).toContain("Accounts can still be active");
+  }, 60_000);
+
+  it("keeps the previous backup when a new backup fails", () => {
+    const backupFile = join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz");
+    writeFileSync(backupFile, "previous backup");
+
+    // The host is not local, so the script must not use the dev container instead.
+    const backup = runOps("ops:backup", {
+      BACKUP_FILE: backupFile,
+      MONGO_URI: "mongodb://db.invalid:27017/?serverSelectionTimeoutMS=1000",
+    });
+
+    expect(backup.status, backup.output).not.toBe(0);
+    expect(statSync(backupFile).size).toBe("previous backup".length);
+    expect(existsSync(`${backupFile}.partial`)).toBe(false);
+  }, 60_000);
+
+  it.each([
+    ["missing", null],
+    ["invalid", '{ "entries": ['],
+  ])("pauses only active accounts when the ledger is %s", async (reason, content) => {
+    await db
+      .collection(COLLECTIONS.mailAccount)
+      .insertMany([
+        account("acct-active"),
+        account("acct-reauth", "reauthorization_required"),
+        account("acct-deleting", "deleting"),
+      ]);
+    if (content !== null) {
+      writeFileSync(ledgerPath, content);
+    }
+
+    expect(await reconcileRestoredDatabase(db, ledgerPath)).toEqual({
+      mode: "maintenance",
+      reason: `ledger_${reason}`,
+      pausedAccounts: 1,
+    });
+    expect(await lifecycleStates()).toEqual({
+      "acct-active": "paused",
+      "acct-reauth": "reauthorization_required",
+      "acct-deleting": "deleting",
+    });
+  });
+});

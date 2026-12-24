@@ -1,4 +1,14 @@
 export const WORKSPACE_PACKAGE = "@inboxrove/db";
+export {
+  connectAndReconcile,
+  readDeletionLedgerFile,
+  reconcileRestoredDatabase,
+  recordAccountDeletion,
+  type DeletionLedgerEntry,
+  type DeletionLedgerFile,
+  type MaintenanceReason,
+  type ReconcileResult,
+} from "./backup.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";
 export {
