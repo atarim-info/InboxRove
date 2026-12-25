@@ -1,11 +1,12 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export const COLLECTIONS = {
   owner: "owner",
   ownerSession: "owner_session",
   mailAccount: "mail_account",
+  mailCredential: "mail_credential",
   mailMessage: "mail_message",
   messageIdentity: "message_identity",
   syncCheckpoint: "sync_checkpoint",
@@ -101,6 +102,27 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         name: "idx_account_schedule",
       },
     ],
+  },
+  {
+    name: COLLECTIONS.mailCredential,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["owner_id", "account_id", "key_version", "nonce", "ciphertext", "updated_at"],
+        // No other field is possible, so nobody can store a plain password here by mistake.
+        additionalProperties: false,
+        properties: {
+          _id: {},
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          key_version: { bsonType: "int" },
+          nonce: { bsonType: "string" },
+          ciphertext: { bsonType: "string" },
+          updated_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [{ key: { account_id: 1 }, name: "uid_credential_account", unique: true }],
   },
   {
     name: COLLECTIONS.mailMessage,

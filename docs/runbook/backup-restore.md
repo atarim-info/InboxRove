@@ -2,7 +2,7 @@
 
 ## Rules
 
-1. **Keep the encryption key outside the backup.** Never store `VAULT_KEY_FILE` in the same directory or archive as MongoDB backups.
+1. **Keep the encryption key outside the backup.** Never store `VAULT_KEY_FILE` in the same directory or archive as MongoDB backups. A backup needs the key version that was active when you made it. See the [key runbook](keys.md).
 2. **Keep the deletion ledger outside the backup.** The deletion ledger is the list of disconnected accounts. It is a file (`DELETION_LEDGER_FILE`, default `secrets/deletion-ledger.json`) and also the `deletion_ledger` collection. A restore uses the file, because the collection goes back to its older copy.
 3. **Protect backup files.** They contain private mail metadata. Git ignores `backups/` and `secrets/`.
 4. **Stop the API and the worker before a restore.** A running worker can sync an account that the restore brings back.

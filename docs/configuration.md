@@ -8,7 +8,7 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 
 - `CONFIG_VALIDATION_ERROR`: a required setting is missing or fails schema validation.
 - `SECRET_FILE_ERROR`: a `*_FILE` path cannot be read or is empty.
-- `KEY_FILE_ERROR`: `VAULT_KEY_FILE` is missing, unreadable, or shorter than 32 characters.
+- `KEY_FILE_ERROR`: `VAULT_KEY_FILE` is missing, unreadable, or shorter than 32 characters. The API also stops if the format is not valid.
 - `SCHEMA_VERSION_MISMATCH`: the database schema version is missing or does not match `EXPECTED_SCHEMA_VERSION`.
 
 ## Settings
@@ -23,8 +23,8 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 | `ALLOWED_ORIGINS`           | No       | `localhost` and `127.0.0.1` on `PORT`, with `http` | Web origins that may change data, with commas between them. Example: `https://mail.example.test`.                |
 | `MONGO_URI`                 | Yes      | —                                                  | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                                               |
 | `MONGO_DB_NAME`             | No       | `inboxrove`                                        | MongoDB database name.                                                                                           |
-| `EXPECTED_SCHEMA_VERSION`   | No       | `3`                                                | Expected migrated schema version.                                                                                |
-| `VAULT_KEY_FILE`            | Yes      | —                                                  | Path to credential encryption key file (min 32 chars).                                                           |
+| `EXPECTED_SCHEMA_VERSION`   | No       | `4`                                                | Expected migrated schema version.                                                                                |
+| `VAULT_KEY_FILE`            | Yes      | —                                                  | Path to the credential key file. Create it with `pnpm vault:rotate`. See the [key runbook](runbook/keys.md).     |
 | `SESSION_SECRET`            | Yes      | —                                                  | Key for the stored session hashes, min 32 chars. A new value ends all sessions (supports `SESSION_SECRET_FILE`). |
 | `ACK_TOKEN_SECRET`          | Yes      | —                                                  | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`).                  |
 | `POLL_INTERVAL_SECONDS`     | No       | `300`                                              | Worker polling interval in seconds (`>= 60`).                                                                    |

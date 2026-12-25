@@ -25,6 +25,7 @@
     "db:migrate": "pnpm --filter @inboxrove/db build && node scripts/db-migrate.mjs",
     "owner:provision": "pnpm --filter @inboxrove/api... build && node scripts/owner-provision.mjs",
     "start:api": "pnpm --filter @inboxrove/api... build && node --env-file-if-exists=apps/api/.env apps/api/dist/server.js",
+    "vault:rotate": "pnpm --filter @inboxrove/db --filter @inboxrove/vault build && node scripts/vault-rotate.mjs",
     "ops:backup": "pnpm --filter @inboxrove/db build && node scripts/ops-backup.mjs",
     "ops:restore": "pnpm --filter @inboxrove/db build && node scripts/ops-restore.mjs",
     "dev": "echo \"No dev servers configured yet (added in T1.3+)\""
