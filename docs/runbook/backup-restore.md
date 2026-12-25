@@ -26,7 +26,7 @@ BACKUP_FILE=backups/inboxrove-2026-12-01.archive.gz pnpm ops:backup
 
 If the backup fails, the command exits with an error and keeps the previous file. A database without collections is a failure.
 
-If no account was ever disconnected, the backup creates an empty deletion ledger file.
+If no account was ever disconnected, the backup creates an empty deletion ledger file. It does not do this after a restore with a missing or damaged ledger, because the database can then miss a deletion.
 
 ## Restore
 

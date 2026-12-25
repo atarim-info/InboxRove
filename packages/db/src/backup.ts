@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { MongoClient, type Db } from "mongodb";
+import { Int32, MongoClient, type Db } from "mongodb";
 import { COLLECTIONS } from "./schema.js";
 
 export interface DeletionLedgerEntry {
@@ -80,7 +80,8 @@ export async function prepareBackup(
       throw new Error(`Database ${dbName} has no collections. Check MONGO_DB_NAME.`);
     }
     const deletions = await db.collection(COLLECTIONS.deletionLedger).countDocuments();
-    if (deletions === 0 && !existsSync(ledgerPath)) {
+    const ledgerLost = await systemMeta(db).findOne({ _id: LEDGER_LOST_MARK });
+    if (deletions === 0 && !ledgerLost && !existsSync(ledgerPath)) {
       mkdirSync(dirname(ledgerPath), { recursive: true });
       writeFileSync(ledgerPath, JSON.stringify({ entries: [] }, null, 2) + "\n", {
         encoding: "utf8",
@@ -141,6 +142,9 @@ async function enterMaintenance(db: Db, reason: MaintenanceReason): Promise<Reco
       { lifecycle_state: "active" },
       { $set: { lifecycle_state: "paused" }, $inc: { generation: 1 } },
     );
+  if (reason !== "restore_failed") {
+    await markLedgerLost(db);
+  }
   return { mode: "maintenance", reason, pausedAccounts: paused.modifiedCount };
 }
 
@@ -171,7 +175,23 @@ export async function reconcileRestoredDatabase(
     await upsertLedgerRow(db, entry);
   }
 
+  await systemMeta(db).deleteOne({ _id: LEDGER_LOST_MARK });
   return { mode: "reconciled", purgedAccounts: purged.deletedCount };
+}
+
+// Stays in system_meta after a restore without a usable ledger. While it exists, the
+// database cannot prove that no account was ever disconnected.
+const LEDGER_LOST_MARK = "deletion_ledger_lost";
+
+const systemMeta = (db: Db) =>
+  db.collection<{ _id: string; version: Int32; updated_at: Date }>(COLLECTIONS.systemMeta);
+
+async function markLedgerLost(db: Db): Promise<void> {
+  await systemMeta(db).updateOne(
+    { _id: LEDGER_LOST_MARK },
+    { $set: { version: new Int32(1), updated_at: new Date() } },
+    { upsert: true },
+  );
 }
 
 const RECONCILE_ATTEMPTS = 3;

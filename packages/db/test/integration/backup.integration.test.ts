@@ -293,6 +293,27 @@ describe("Backup and restore with deletion ledger integration", () => {
     expect(existsSync(ledgerPath)).toBe(false);
   }, 60_000);
 
+  it("does not replace a ledger that was missing at a restore with an empty one", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-del"));
+    // A restore of a backup from before the deletion, after the ledger file was lost.
+    await reconcileRestoredDatabase(db, ledgerPath);
+
+    const env = {
+      BACKUP_FILE: join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz"),
+      DELETION_LEDGER_FILE: ledgerPath,
+    };
+    const backup = runOps("ops:backup", env);
+    expect(backup.status, backup.output).toBe(0);
+    expect(existsSync(ledgerPath)).toBe(false);
+
+    // The owner recovers the ledger. The next backup can work as usual again.
+    writeFileSync(ledgerPath, JSON.stringify({ entries: [] }));
+    await reconcileRestoredDatabase(db, ledgerPath);
+    rmSync(ledgerPath);
+    expect(runOps("ops:backup", env).status).toBe(0);
+    expect(existsSync(ledgerPath)).toBe(true);
+  }, 60_000);
+
   it("fails a restore that loads no documents", () => {
     const env = {
       BACKUP_FILE: join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz"),
