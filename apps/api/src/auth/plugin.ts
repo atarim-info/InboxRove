@@ -12,6 +12,7 @@ import {
 } from "@inboxrove/db";
 import type { FastifyInstance } from "fastify";
 import { sendError } from "../errors.js";
+import { CSRF_HEADER, csrfTokenFor, isCsrfTokenValid } from "./csrf.js";
 import { MAX_PASSWORD_LENGTH, verifyPassword } from "./password.js";
 
 declare module "fastify" {
@@ -28,16 +29,20 @@ const LOGIN_ATTEMPTS_PER_MINUTE = 10;
 // Every other route needs a session. Add a route here only if a visitor may use it.
 const PUBLIC_ROUTES = new Set(["GET /healthz", "POST /api/auth/login"]);
 
+// These methods must not change data. All other methods need the CSRF checks.
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 export interface AuthOptions {
   readonly db: Db;
   readonly sessionSecret: string;
+  readonly allowedOrigins: readonly string[];
   readonly logger: AppLogger;
   readonly now: () => Date;
 }
 
-/** Adds the session check to all routes of the app. Call it before you add routes. */
+/** Adds the session and CSRF checks to all routes of the app. Call it before you add routes. */
 export async function registerAuth(app: FastifyInstance, options: AuthOptions): Promise<void> {
-  const { db, sessionSecret, logger, now } = options;
+  const { db, sessionSecret, allowedOrigins, logger, now } = options;
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
 
@@ -46,15 +51,35 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
     createHmac("sha256", sessionSecret).update(token).digest("base64url");
   const cookieOptions = { path: "/", httpOnly: true, secure: true, sameSite: "lax" } as const;
 
+  const sessionBody = ({ ownerId, expiresAt }: OwnerSession, token: string) => ({
+    ownerId,
+    expiresAt: expiresAt.toISOString(),
+    csrfToken: csrfTokenFor(token, sessionSecret),
+  });
+
   app.decorateRequest("ownerSession", null);
   app.addHook("onRequest", async (request, reply) => {
+    const isMutation = !SAFE_METHODS.has(request.method);
+    const isOriginAllowed = allowedOrigins.includes(request.headers.origin ?? "");
+
     if (PUBLIC_ROUTES.has(`${request.method} ${request.routeOptions.url ?? ""}`)) {
+      if (isMutation && !isOriginAllowed) {
+        return sendError(request, reply, "csrf_rejected");
+      }
       return;
     }
+
     const token = request.cookies[SESSION_COOKIE];
     request.ownerSession = token ? await findOwnerSession(db, hashToken(token), now()) : null;
-    if (!request.ownerSession) {
+    if (!token || !request.ownerSession) {
       return sendError(request, reply, "unauthenticated");
+    }
+    if (
+      isMutation &&
+      !(isOriginAllowed && isCsrfTokenValid(request.headers[CSRF_HEADER], token, sessionSecret))
+    ) {
+      logger.warn({ requestId: request.id }, "Request refused: wrong origin or CSRF token");
+      return sendError(request, reply, "csrf_rejected");
     }
   });
 
@@ -90,18 +115,17 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
       await createOwnerSession(db, { idHash: hashToken(token), ownerId, createdAt, expiresAt });
       logger.info({ requestId: request.id, ownerId }, "Login accepted");
       return reply
-        .header("cache-control", "no-store")
         .setCookie(SESSION_COOKIE, token, { ...cookieOptions, expires: expiresAt })
-        .send({ ownerId, expiresAt: expiresAt.toISOString() });
+        .send(sessionBody({ ownerId, expiresAt }, token));
     },
   );
 
   app.get("/api/auth/session", async (request, reply) => {
-    reply.header("cache-control", "no-store");
-    return {
-      ownerId: request.ownerSession?.ownerId,
-      expiresAt: request.ownerSession?.expiresAt.toISOString(),
-    };
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token || !request.ownerSession) {
+      return sendError(request, reply, "unauthenticated");
+    }
+    return sessionBody(request.ownerSession, token);
   });
 
   app.post("/api/auth/logout", async (request, reply) => {

@@ -109,6 +109,28 @@ describe("configuration and fail-closed startup", () => {
     ).rejects.toBeInstanceOf(StartupConfigError);
   });
 
+  it("reads the allowed origins and rejects a value that is not an exact origin", () => {
+    const env = {
+      MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+      VAULT_KEY_FILE: "vault.key",
+      SESSION_SECRET: "s".repeat(32),
+      ACK_TOKEN_SECRET: "a".repeat(32),
+      PORT: "4000",
+    };
+    expect(loadConfig(env).ALLOWED_ORIGINS).toEqual([
+      "http://localhost:4000",
+      "http://127.0.0.1:4000",
+    ]);
+    const custom = "https://mail.example.test, http://localhost:5173";
+    expect(loadConfig({ ...env, ALLOWED_ORIGINS: custom }).ALLOWED_ORIGINS).toEqual([
+      "https://mail.example.test",
+      "http://localhost:5173",
+    ]);
+    for (const bad of ["*", "https://mail.example.test/", "mail.example.test", "null", ","]) {
+      expect(() => loadConfig({ ...env, ALLOWED_ORIGINS: bad }), bad).toThrow(/ALLOWED_ORIGINS/);
+    }
+  });
+
   it("fails with SCHEMA_VERSION_MISMATCH when database schema version differs", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
 
