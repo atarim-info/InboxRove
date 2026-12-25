@@ -307,6 +307,36 @@ describe("Backup and restore with deletion ledger integration", () => {
     expect(restore.output).toContain("No documents were restored");
   }, 60_000);
 
+  // Windows cannot start a script file as a stand-in for mongorestore.
+  it.skipIf(process.platform === "win32")(
+    "removes disconnected accounts when it cannot read the mongorestore summary",
+    async () => {
+      // A mongorestore that restored acct-del, but prints an unknown summary text.
+      const binDir = mkdtempSync(join(tempDir, "bin-"));
+      writeFileSync(join(binDir, "mongorestore"), "#!/bin/sh\necho done >&2\n", { mode: 0o755 });
+      await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-del"));
+      const entry = {
+        accountId: "acct-del",
+        ownerId: "owner-1",
+        deletedAt: "2026-12-01T00:00:00Z",
+      };
+      writeFileSync(ledgerPath, JSON.stringify({ entries: [entry] }));
+      const backupFile = join(binDir, "backup.archive.gz");
+      writeFileSync(backupFile, "stand-in");
+
+      const restore = runOps("ops:restore", {
+        BACKUP_FILE: backupFile,
+        DELETION_LEDGER_FILE: ledgerPath,
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      });
+
+      expect(await lifecycleStates(), restore.output).toEqual({});
+      expect(restore.status, restore.output).toBe(1);
+      expect(restore.output).toContain("No documents were restored");
+    },
+    60_000,
+  );
+
   it("keeps the paused count when the restore failed and the ledger is missing", async () => {
     await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
 

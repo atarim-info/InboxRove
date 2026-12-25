@@ -27,14 +27,6 @@ try {
   closeSync(input);
 }
 
-// mongorestore exits 0 when the archive has nothing for this database name.
-if (restored && !/[1-9]\d* document\(s\) restored successfully/.test(log.join(""))) {
-  process.stderr.write(
-    `No documents were restored into ${dbName}. Check MONGO_DB_NAME and BACKUP_FILE.\n`,
-  );
-  process.exit(1);
-}
-
 try {
   const result = await connectAndReconcile(mongoUri, dbName, ledgerFile, restored);
   if (result.mode === "reconciled") {
@@ -50,6 +42,15 @@ try {
 } catch (err) {
   process.stderr.write(
     `Could not finish the restore for ${dbName}: ${err instanceof Error ? err.message : String(err)}\nAccounts can still be active. Do not start the API or the worker. Run the restore again.\n`,
+  );
+  process.exitCode = 1;
+}
+
+// mongorestore exits 0 when the archive has nothing for this database name. Check this
+// after the accounts are reconciled, because the summary text can differ by tool version.
+if (restored && !/[1-9]\d* document\(s\) restored successfully/.test(log.join(""))) {
+  process.stderr.write(
+    `No documents were restored into ${dbName}. Check MONGO_DB_NAME and BACKUP_FILE.\n`,
   );
   process.exitCode = 1;
 }
