@@ -1,0 +1,112 @@
+import { createHmac, randomBytes } from "node:crypto";
+import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
+import type { AppLogger } from "@inboxrove/core";
+import {
+  createOwnerSession,
+  deleteOwnerSession,
+  findLocalOwner,
+  findOwnerSession,
+  type Db,
+  type OwnerSession,
+} from "@inboxrove/db";
+import type { FastifyInstance } from "fastify";
+import { sendError } from "../errors.js";
+import { MAX_PASSWORD_LENGTH, verifyPassword } from "./password.js";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    /** Set on every route that is not public. */
+    ownerSession: OwnerSession | null;
+  }
+}
+
+export const SESSION_COOKIE = "inboxrove_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LOGIN_ATTEMPTS_PER_MINUTE = 10;
+
+// Every other route needs a session. Add a route here only if a visitor may use it.
+const PUBLIC_ROUTES = new Set(["GET /healthz", "POST /api/auth/login"]);
+
+export interface AuthOptions {
+  readonly db: Db;
+  readonly sessionSecret: string;
+  readonly logger: AppLogger;
+  readonly now: () => Date;
+}
+
+/** Adds the session check to all routes of the app. Call it before you add routes. */
+export async function registerAuth(app: FastifyInstance, options: AuthOptions): Promise<void> {
+  const { db, sessionSecret, logger, now } = options;
+  await app.register(cookie);
+  await app.register(rateLimit, { global: false });
+
+  // The database holds only this keyed hash, so a leaked backup cannot open a session.
+  const hashToken = (token: string): string =>
+    createHmac("sha256", sessionSecret).update(token).digest("base64url");
+  const cookieOptions = { path: "/", httpOnly: true, secure: true, sameSite: "lax" } as const;
+
+  app.decorateRequest("ownerSession", null);
+  app.addHook("onRequest", async (request, reply) => {
+    if (PUBLIC_ROUTES.has(`${request.method} ${request.routeOptions.url ?? ""}`)) {
+      return;
+    }
+    const token = request.cookies[SESSION_COOKIE];
+    request.ownerSession = token ? await findOwnerSession(db, hashToken(token), now()) : null;
+    if (!request.ownerSession) {
+      return sendError(request, reply, "unauthenticated");
+    }
+  });
+
+  app.post<{ Body: { password: string } }>(
+    "/api/auth/login",
+    {
+      config: { rateLimit: { max: LOGIN_ATTEMPTS_PER_MINUTE, timeWindow: "1 minute" } },
+      schema: {
+        body: {
+          type: "object",
+          required: ["password"],
+          properties: {
+            password: { type: "string", minLength: 1, maxLength: MAX_PASSWORD_LENGTH },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const owner = await findLocalOwner(db);
+      if (!owner) {
+        logger.warn({ requestId: request.id }, "Login refused: run pnpm owner:provision first");
+        return sendError(request, reply, "invalid_credentials");
+      }
+      if (!(await verifyPassword(request.body.password, owner.passwordHash))) {
+        logger.warn({ requestId: request.id }, "Login refused: wrong password");
+        return sendError(request, reply, "invalid_credentials");
+      }
+
+      const token = randomBytes(32).toString("base64url");
+      const createdAt = now();
+      const expiresAt = new Date(createdAt.getTime() + SESSION_TTL_MS);
+      const { ownerId } = owner;
+      await createOwnerSession(db, { idHash: hashToken(token), ownerId, createdAt, expiresAt });
+      logger.info({ requestId: request.id, ownerId }, "Login accepted");
+      return reply
+        .header("cache-control", "no-store")
+        .setCookie(SESSION_COOKIE, token, { ...cookieOptions, expires: expiresAt })
+        .send({ ownerId, expiresAt: expiresAt.toISOString() });
+    },
+  );
+
+  app.get("/api/auth/session", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return {
+      ownerId: request.ownerSession?.ownerId,
+      expiresAt: request.ownerSession?.expiresAt.toISOString(),
+    };
+  });
+
+  app.post("/api/auth/logout", async (request, reply) => {
+    await deleteOwnerSession(db, hashToken(request.cookies[SESSION_COOKIE] ?? ""));
+    logger.info({ requestId: request.id }, "Logout");
+    return reply.clearCookie(SESSION_COOKIE, cookieOptions).code(204).send();
+  });
+}

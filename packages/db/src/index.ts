@@ -10,8 +10,10 @@ export {
   type MaintenanceReason,
   type ReconcileResult,
 } from "./backup.js";
+export { connectDatabase, type DatabaseConnection, type Db } from "./connection.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";
+export { findLocalOwner, provisionLocalOwner, type LocalOwner } from "./owner.js";
 export {
   COLLECTIONS,
   COLLECTION_SPECS,
@@ -19,3 +21,9 @@ export {
   type CollectionSchemaSpec,
 } from "./schema.js";
 export { withDbTransaction } from "./transaction.js";
+export {
+  createOwnerSession,
+  deleteOwnerSession,
+  findOwnerSession,
+  type OwnerSession,
+} from "./session.js";

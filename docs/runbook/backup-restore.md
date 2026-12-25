@@ -44,6 +44,7 @@ If no account was ever disconnected, the backup creates an empty deletion ledger
 3. Check that the output contains `mode=reconciled`. The command has then removed every account in the deletion ledger.
 4. Run `pnpm db:migrate`. An older backup can have an older schema version.
 5. Start the API and the worker.
+6. Sign in again. A restore ends all owner sessions.
 
 If the command prints `No documents were restored`, the database name did not match the backup. Check `MONGO_DB_NAME` and `BACKUP_FILE`.
 

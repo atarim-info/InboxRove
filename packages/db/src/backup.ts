@@ -152,6 +152,9 @@ export async function reconcileRestoredDatabase(
   db: Db,
   ledgerPath: string,
 ): Promise<ReconcileResult> {
+  // The backup can hold sessions that ended later. The owner signs in again.
+  await db.collection(COLLECTIONS.ownerSession).deleteMany({});
+
   let ledger: DeletionLedgerFile | null;
   try {
     ledger = readDeletionLedgerFile(ledgerPath);

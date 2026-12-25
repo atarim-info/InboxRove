@@ -1,7 +1,5 @@
-import { createLogger, type AppLogger, type LogLevel } from "@inboxrove/core";
-
 export const WORKSPACE_PACKAGE = "@inboxrove/api";
-
-export function createApiLogger(level: LogLevel = "info"): AppLogger {
-  return createLogger({ role: "api", level });
-}
+export { buildApp, type AppOptions } from "./app.js";
+export { hashPassword, verifyPassword } from "./auth/password.js";
+export { SESSION_COOKIE } from "./auth/plugin.js";
+export { createApiLogger } from "./logger.js";

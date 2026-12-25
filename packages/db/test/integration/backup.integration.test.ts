@@ -118,6 +118,12 @@ describe("Backup and restore with deletion ledger integration", () => {
   it("keeps a disconnected account deleted through ops:backup and ops:restore", async () => {
     const accounts = db.collection(COLLECTIONS.mailAccount);
     await accounts.insertMany([account("acct-keep"), account("acct-del")]);
+    await db.collection(COLLECTIONS.ownerSession).insertOne({
+      id_hash: "old-session",
+      owner_id: "owner-1",
+      created_at: new Date(),
+      expires_at: new Date(Date.now() + 3_600_000),
+    });
     await seedAccountData(db, "acct-keep");
     await seedAccountData(db, "acct-del");
 
@@ -145,6 +151,8 @@ describe("Backup and restore with deletion ledger integration", () => {
     for (const name of ACCOUNT_DATA_COLLECTIONS) {
       expect(await db.collection(name).distinct("account_id"), name).toEqual(["acct-keep"]);
     }
+    // A session that ended after the backup must not come back.
+    expect(await db.collection(COLLECTIONS.ownerSession).countDocuments()).toBe(0);
     // mongorestore --drop replaced this collection with the older copy.
     expect(await db.collection(COLLECTIONS.deletionLedger).distinct("account_id")).toEqual([
       "acct-del",
