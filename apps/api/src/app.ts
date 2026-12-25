@@ -1,8 +1,8 @@
 import { createRequestId, type AppLogger } from "@inboxrove/core";
 import type { Db } from "@inboxrove/db";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuth } from "./auth/plugin.js";
-import { sendError } from "./errors.js";
+import { registerErrors, sendError } from "./errors.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -40,18 +40,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
   });
 
-  app.setNotFoundHandler((request, reply) => sendError(request, reply, "not_found"));
-  app.setErrorHandler((err: FastifyError, request, reply) => {
-    const status = err.statusCode ?? 500;
-    if (status === 429) {
-      return sendError(request, reply, "rate_limited");
-    }
-    if (status >= 400 && status < 500) {
-      return sendError(request, reply, "invalid_request");
-    }
-    logger.error({ requestId: request.id, err }, "Request failed");
-    return sendError(request, reply, "internal_error");
-  });
+  registerErrors(app, logger);
 
   // Browsers and proxies must not keep account or message data.
   // This covers all addresses, because one address can have several encoded forms.

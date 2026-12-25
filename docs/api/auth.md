@@ -35,7 +35,7 @@ A script or `curl` must send both headers itself.
 
 ## Errors
 
-Errors have this form: `{ "code", "message", "retryable", "requestId" }`.
+[errors.md](errors.md) gives the form of an error and all codes. This table explains the codes for the login and the session.
 
 | Status | Code                  | Meaning                                                                           |
 | ------ | --------------------- | --------------------------------------------------------------------------------- |

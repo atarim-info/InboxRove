@@ -1,6 +1,9 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { AppLogger } from "@inboxrove/core";
+import { isDatabaseUnavailable } from "@inboxrove/db";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-const ERRORS = {
+/** All errors of the API. docs/api/errors.md lists the same codes. */
+export const API_ERRORS = {
   invalid_request: { status: 400, message: "The request is not valid.", retryable: false },
   unauthenticated: { status: 401, message: "Sign in to continue.", retryable: false },
   invalid_credentials: { status: 401, message: "The password is not correct.", retryable: false },
@@ -10,17 +13,69 @@ const ERRORS = {
     retryable: false,
   },
   not_found: { status: 404, message: "Not found.", retryable: false },
+  stale_generation: {
+    status: 409,
+    message: "The account changed. Load it again, then repeat the action.",
+    retryable: false,
+  },
   rate_limited: { status: 429, message: "Too many attempts. Try again later.", retryable: true },
   internal_error: { status: 500, message: "Something went wrong.", retryable: false },
+  service_unavailable: {
+    status: 503,
+    message: "InboxRove cannot reach its database. Try again later.",
+    retryable: true,
+  },
 } as const;
 
-export type ErrorCode = keyof typeof ERRORS;
+export type ErrorCode = keyof typeof API_ERRORS;
+
+/** Throw this in a route or in a function that a route calls. */
+export class ApiError extends Error {
+  constructor(readonly code: ErrorCode) {
+    super(API_ERRORS[code].message);
+    this.name = "ApiError";
+  }
+}
 
 export function sendError(
   request: FastifyRequest,
   reply: FastifyReply,
   code: ErrorCode,
 ): FastifyReply {
-  const { status, message, retryable } = ERRORS[code];
+  const { status, message, retryable } = API_ERRORS[code];
   return reply.code(status).send({ code, message, retryable, requestId: request.id });
+}
+
+/**
+ * Fastify marks its own errors with FST_, such as a body that is not valid JSON.
+ * Do not trust statusCode alone. A mail provider library can set it too.
+ */
+function isInvalidRequest(err: unknown): boolean {
+  const { code, statusCode } = (err ?? {}) as { code?: unknown; statusCode?: unknown };
+  return (
+    typeof code === "string" &&
+    code.startsWith("FST_") &&
+    typeof statusCode === "number" &&
+    statusCode >= 400 &&
+    statusCode < 500
+  );
+}
+
+/** Gives every error of the app the same form. The cause goes only to the log. */
+export function registerErrors(app: FastifyInstance, logger: AppLogger): void {
+  app.setNotFoundHandler((request, reply) => sendError(request, reply, "not_found"));
+  app.setErrorHandler((err: unknown, request, reply) => {
+    if (err instanceof ApiError) {
+      return sendError(request, reply, err.code);
+    }
+    if (isInvalidRequest(err)) {
+      return sendError(request, reply, "invalid_request");
+    }
+    logger.error({ requestId: request.id, err }, "Request failed");
+    return sendError(
+      request,
+      reply,
+      isDatabaseUnavailable(err) ? "service_unavailable" : "internal_error",
+    );
+  });
 }
