@@ -6,6 +6,8 @@ import process from "node:process";
 const allowlistPath = resolve(process.cwd(), ".github/license-allowlist.json");
 const allowlist = JSON.parse(readFileSync(allowlistPath, "utf8"));
 const approved = new Set(allowlist.approved);
+// Some packages offer two licenses, and the user takes one. This records which one InboxRove takes.
+const choices = allowlist.choices ?? {};
 const exceptions = allowlist.transitiveDevExceptions ?? {};
 
 function matchesPattern(name, pattern) {
@@ -20,7 +22,7 @@ const byLicense = JSON.parse(raw);
 
 const violations = [];
 for (const [license, packages] of Object.entries(byLicense)) {
-  if (approved.has(license)) {
+  if (approved.has(choices[license] ?? license)) {
     continue;
   }
   const allowedPatterns = exceptions[license] ?? [];
