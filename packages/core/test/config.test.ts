@@ -121,6 +121,11 @@ describe("configuration and fail-closed startup", () => {
       "http://localhost:4000",
       "http://127.0.0.1:4000",
     ]);
+    // A browser leaves out the port 80 in the Origin header.
+    expect(loadConfig({ ...env, PORT: "80" }).ALLOWED_ORIGINS).toEqual([
+      "http://localhost",
+      "http://127.0.0.1",
+    ]);
     const custom = "https://mail.example.test, http://localhost:5173";
     expect(loadConfig({ ...env, ALLOWED_ORIGINS: custom }).ALLOWED_ORIGINS).toEqual([
       "https://mail.example.test",
