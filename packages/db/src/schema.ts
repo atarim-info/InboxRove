@@ -1,9 +1,10 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const COLLECTIONS = {
   owner: "owner",
+  ownerSession: "owner_session",
   mailAccount: "mail_account",
   mailMessage: "mail_message",
   messageIdentity: "message_identity",
@@ -38,6 +39,26 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
     indexes: [
       { key: { id: 1 }, name: "uid_owner_id", unique: true },
       { key: { issuer: 1, subject: 1 }, name: "uid_owner_identity", unique: true },
+    ],
+  },
+  {
+    name: COLLECTIONS.ownerSession,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id_hash", "owner_id", "created_at", "expires_at"],
+        properties: {
+          id_hash: { bsonType: "string" },
+          owner_id: { bsonType: "string" },
+          created_at: { bsonType: "date" },
+          expires_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { id_hash: 1 }, name: "uid_session_hash", unique: true },
+      { key: { owner_id: 1 }, name: "idx_session_owner" },
+      { key: { expires_at: 1 }, name: "ttl_session_expiry", expireAfterSeconds: 0 },
     ],
   },
   {

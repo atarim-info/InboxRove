@@ -13,24 +13,24 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 
 ## Settings
 
-| Variable                    | Required | Default       | Description                                                                                     |
-| --------------------------- | -------- | ------------- | ----------------------------------------------------------------------------------------------- |
-| `APP_ROLE`                  | No       | `api`         | Process role: `api` or `worker`.                                                                |
-| `NODE_ENV`                  | No       | `development` | `development`, `test`, or `production`.                                                         |
-| `LOG_LEVEL`                 | No       | `info`        | `debug`, `info`, `warn`, or `error`.                                                            |
-| `HOST`                      | No       | `127.0.0.1`   | API bind address.                                                                               |
-| `PORT`                      | No       | `3000`        | API listen port (`1..65535`).                                                                   |
-| `MONGO_URI`                 | Yes      | —             | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                              |
-| `MONGO_DB_NAME`             | No       | `inboxrove`   | MongoDB database name.                                                                          |
-| `EXPECTED_SCHEMA_VERSION`   | No       | `2`           | Expected migrated schema version.                                                               |
-| `VAULT_KEY_FILE`            | Yes      | —             | Path to credential encryption key file (min 32 chars).                                          |
-| `SESSION_SECRET`            | Yes      | —             | Cookie session signing secret, min 32 chars (supports `SESSION_SECRET_FILE`).                   |
-| `ACK_TOKEN_SECRET`          | Yes      | —             | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`). |
-| `POLL_INTERVAL_SECONDS`     | No       | `300`         | Worker polling interval in seconds (`>= 60`).                                                   |
-| `WORKER_CONCURRENCY`        | No       | `4`           | Max concurrent account sync jobs (`1..16`).                                                     |
-| `NTFY_URL`                  | No       | —             | Optional `ntfy` server base URL.                                                                |
-| `NTFY_TOPIC`                | No       | —             | Optional `ntfy` topic name.                                                                     |
-| `NTFY_TOKEN`                | No       | —             | Optional `ntfy` bearer token (supports `NTFY_TOKEN_FILE`).                                      |
-| `GMAIL_OAUTH_CLIENT_ID`     | No       | —             | Optional Google OAuth client ID.                                                                |
-| `GMAIL_OAUTH_CLIENT_SECRET` | No       | —             | Optional Google OAuth client secret (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                |
-| `GMAIL_OAUTH_REDIRECT_URI`  | No       | —             | Optional Google OAuth callback URL.                                                             |
+| Variable                    | Required | Default       | Description                                                                                                      |
+| --------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `APP_ROLE`                  | No       | `api`         | Process role: `api` or `worker`.                                                                                 |
+| `NODE_ENV`                  | No       | `development` | `development`, `test`, or `production`.                                                                          |
+| `LOG_LEVEL`                 | No       | `info`        | `debug`, `info`, `warn`, or `error`.                                                                             |
+| `HOST`                      | No       | `127.0.0.1`   | API bind address.                                                                                                |
+| `PORT`                      | No       | `3000`        | API listen port (`1..65535`).                                                                                    |
+| `MONGO_URI`                 | Yes      | —             | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                                               |
+| `MONGO_DB_NAME`             | No       | `inboxrove`   | MongoDB database name.                                                                                           |
+| `EXPECTED_SCHEMA_VERSION`   | No       | `3`           | Expected migrated schema version.                                                                                |
+| `VAULT_KEY_FILE`            | Yes      | —             | Path to credential encryption key file (min 32 chars).                                                           |
+| `SESSION_SECRET`            | Yes      | —             | Key for the stored session hashes, min 32 chars. A new value ends all sessions (supports `SESSION_SECRET_FILE`). |
+| `ACK_TOKEN_SECRET`          | Yes      | —             | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`).                  |
+| `POLL_INTERVAL_SECONDS`     | No       | `300`         | Worker polling interval in seconds (`>= 60`).                                                                    |
+| `WORKER_CONCURRENCY`        | No       | `4`           | Max concurrent account sync jobs (`1..16`).                                                                      |
+| `NTFY_URL`                  | No       | —             | Optional `ntfy` server base URL.                                                                                 |
+| `NTFY_TOPIC`                | No       | —             | Optional `ntfy` topic name.                                                                                      |
+| `NTFY_TOKEN`                | No       | —             | Optional `ntfy` bearer token (supports `NTFY_TOKEN_FILE`).                                                       |
+| `GMAIL_OAUTH_CLIENT_ID`     | No       | —             | Optional Google OAuth client ID.                                                                                 |
+| `GMAIL_OAUTH_CLIENT_SECRET` | No       | —             | Optional Google OAuth client secret (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                                 |
+| `GMAIL_OAUTH_REDIRECT_URI`  | No       | —             | Optional Google OAuth callback URL.                                                                              |

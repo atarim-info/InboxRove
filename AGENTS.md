@@ -20,6 +20,10 @@ Use Node.js from `.nvmrc` and `pnpm` from `packageManager` in `package.json`. In
 | Start local MongoDB and test IMAP      | `pnpm dev:up`                    |
 | Add fake test mailboxes                | `pnpm dev:seed`                  |
 | Integration tests                      | `pnpm test:integration`          |
+| Create the owner, or change password   | `pnpm owner:provision`           |
+| Start the API                          | `pnpm start:api`                 |
+| Back up the database                   | `pnpm ops:backup`                |
+| Restore the database                   | `pnpm ops:restore`               |
 | Remove local services and their data   | `pnpm dev:down`                  |
 
 Run `pnpm dev:up` and `pnpm dev:seed` before the integration tests.

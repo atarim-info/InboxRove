@@ -6,7 +6,10 @@
   "type": "module",
   "description": "MongoDB access, schema bootstrap, transactions",
   "exports": {
-    ".": "./dist/index.js"
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
