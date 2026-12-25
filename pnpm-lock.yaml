@@ -44,6 +44,9 @@ importers:
       '@inboxrove/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@inboxrove/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
       fastify:
         specifier: 5.12.10
         version: 5.12.10
@@ -81,7 +84,11 @@ importers:
 
   packages/test-kit: {}
 
-  packages/vault: {}
+  packages/vault:
+    devDependencies:
+      '@inboxrove/db':
+        specifier: workspace:*
+        version: link:../db
 
 packages:
 

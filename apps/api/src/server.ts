@@ -1,6 +1,7 @@
 import process from "node:process";
 import { loadConfig, verifyStartup } from "@inboxrove/core";
 import { connectDatabase, readSchemaVersion } from "@inboxrove/db";
+import { readKeyring } from "@inboxrove/vault";
 import { buildApp } from "./app.js";
 import { createApiLogger } from "./logger.js";
 
@@ -12,6 +13,8 @@ try {
   const { config } = await verifyStartup({
     readSchemaVersion: () => readSchemaVersion(connection.db),
   });
+  // Stops here if the key file is damaged, and not later when an account needs it.
+  readKeyring(config.VAULT_KEY_FILE);
   const app = await buildApp({
     db: connection.db,
     sessionSecret: config.SESSION_SECRET,

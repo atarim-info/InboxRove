@@ -10,6 +10,12 @@ export {
   type MaintenanceReason,
   type ReconcileResult,
 } from "./backup.js";
+export { findCredential, saveCredential, type StoredCredential } from "./credential.js";
+export {
+  listAllCredentials,
+  replaceCredential,
+  type AccountCredential,
+} from "./credential-rotation.js";
 export { connectDatabase, type DatabaseConnection, type Db } from "./connection.js";
 export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";

@@ -25,6 +25,7 @@ export type ReconcileResult =
 
 // Every collection that holds rows for one account, keyed by account_id.
 const ACCOUNT_DATA_COLLECTIONS = [
+  COLLECTIONS.mailCredential,
   COLLECTIONS.mailMessage,
   COLLECTIONS.messageIdentity,
   COLLECTIONS.syncCheckpoint,

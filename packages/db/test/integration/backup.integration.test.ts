@@ -18,6 +18,7 @@ const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet
 const testDbName = "inboxrove_backup_integration_test";
 
 const ACCOUNT_DATA_COLLECTIONS = [
+  COLLECTIONS.mailCredential,
   COLLECTIONS.mailMessage,
   COLLECTIONS.messageIdentity,
   COLLECTIONS.syncCheckpoint,
@@ -52,6 +53,13 @@ async function seedAccountData(db: Db, accountId: string): Promise<void> {
   const now = new Date();
   const scope = { owner_id: "owner-1", account_id: accountId };
   const source = { ...scope, source_epoch: "1", source_key: "uid-1" };
+  await db.collection(COLLECTIONS.mailCredential).insertOne({
+    ...scope,
+    key_version: new Int32(1),
+    nonce: "nonce",
+    ciphertext: "ciphertext",
+    updated_at: now,
+  });
   await db.collection(COLLECTIONS.mailMessage).insertOne({
     ...source,
     id: `m-${accountId}`,

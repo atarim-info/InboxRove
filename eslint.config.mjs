@@ -42,6 +42,7 @@ export default tseslint.config(
       "packages/db/src/session.ts",
       // The maintenance commands work on the whole database.
       "packages/db/src/backup.ts",
+      "packages/db/src/credential-rotation.ts",
       "packages/db/src/migrate.ts",
     ],
     rules: {

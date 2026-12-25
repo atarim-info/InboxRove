@@ -24,7 +24,7 @@ describe("configuration and fail-closed startup", () => {
   it("starts with valid configuration, key file, and matching schema version", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
     const result = await verifyStartup(
-      { readSchemaVersion: async () => 3 },
+      { readSchemaVersion: async () => 4 },
       {
         APP_ROLE: "api",
         MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
@@ -34,7 +34,7 @@ describe("configuration and fail-closed startup", () => {
       },
     );
 
-    expect(result.schemaVersion).toBe(3);
+    expect(result.schemaVersion).toBe(4);
     expect(result.config.APP_ROLE).toBe("api");
     expect(result.config.PORT).toBe(3000);
     expect(result.config.WORKER_CONCURRENCY).toBe(4);
@@ -63,7 +63,7 @@ describe("configuration and fail-closed startup", () => {
 
     await expect(
       verifyStartup(
-        { readSchemaVersion: async () => 3 },
+        { readSchemaVersion: async () => 4 },
         {
           MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
           VAULT_KEY_FILE: keyFile,
@@ -79,7 +79,7 @@ describe("configuration and fail-closed startup", () => {
   it("fails with KEY_FILE_ERROR when VAULT_KEY_FILE does not exist", async () => {
     await expect(
       verifyStartup(
-        { readSchemaVersion: async () => 3 },
+        { readSchemaVersion: async () => 4 },
         {
           MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
           VAULT_KEY_FILE: "/nonexistent/path/vault.key",
@@ -98,7 +98,7 @@ describe("configuration and fail-closed startup", () => {
 
     await expect(
       verifyStartup(
-        { readSchemaVersion: async () => 3 },
+        { readSchemaVersion: async () => 4 },
         {
           MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
           VAULT_KEY_FILE: keyFile,
