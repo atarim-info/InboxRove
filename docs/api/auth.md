@@ -43,6 +43,7 @@ Errors have this form: `{ "code", "message", "retryable", "requestId" }`.
 | `401`  | `invalid_credentials` | The password is wrong, or no owner exists.                                        |
 | `401`  | `unauthenticated`     | The session is missing, expired or signed out.                                    |
 | `403`  | `csrf_rejected`       | The origin or the CSRF token is wrong.                                            |
+| `404`  | `not_found`           | The object is missing, or it belongs to another owner. The response is the same.  |
 | `429`  | `rate_limited`        | More than 10 login attempts in one minute from one address. Wait, then try again. |
 
 ## Rules
@@ -52,3 +53,4 @@ Errors have this form: `{ "code", "message", "retryable", "requestId" }`.
 - The cookie is `Secure`, `HttpOnly` and `SameSite=Lax`. Use HTTPS, or `http://localhost` in a browser that accepts `Secure` cookies there.
 - The database holds a scrypt hash of the password and a keyed hash of the session token. It holds neither value itself.
 - Every `/api/` response has `Cache-Control: no-store`, so that browsers and proxies do not keep private data.
+- Every database query for owner data has an owner filter. `ownerCollection()` in `@inboxrove/db` adds it. `pnpm lint` rejects a direct query in `apps/`.

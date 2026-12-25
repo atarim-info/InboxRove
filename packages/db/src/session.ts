@@ -27,7 +27,10 @@ export async function createOwnerSession(
   });
 }
 
-/** Checks the expiry time here, because MongoDB removes expired rows with a delay. */
+/**
+ * Finds the owner of a session. This is the one read that cannot have an owner filter.
+ * Checks the expiry time here, because MongoDB removes expired rows with a delay.
+ */
 export async function findOwnerSession(
   db: Db,
   idHash: string,
@@ -37,6 +40,6 @@ export async function findOwnerSession(
   return doc ? { ownerId: doc.owner_id, expiresAt: doc.expires_at } : null;
 }
 
-export async function deleteOwnerSession(db: Db, idHash: string): Promise<void> {
-  await sessions(db).deleteOne({ id_hash: idHash });
+export async function deleteOwnerSession(db: Db, ownerId: string, idHash: string): Promise<void> {
+  await sessions(db).deleteOne({ owner_id: ownerId, id_hash: idHash });
 }
