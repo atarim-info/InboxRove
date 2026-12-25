@@ -11,7 +11,7 @@ Use Node.js from `.nvmrc` and `pnpm` from `packageManager` in `package.json`. In
 | Purpose                                | Command                          |
 | -------------------------------------- | -------------------------------- |
 | Install dependencies                   | `pnpm install --frozen-lockfile` |
-| Build (run this before the unit tests) | `pnpm build`                     |
+| Build (run this before all tests)      | `pnpm build`                     |
 | Unit tests                             | `pnpm test`                      |
 | Lint                                   | `pnpm lint`                      |
 | Format check                           | `pnpm format:check`              |
