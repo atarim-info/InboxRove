@@ -1,0 +1,54 @@
+import type { Db, Long, WithId } from "mongodb";
+import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
+import { COLLECTIONS } from "./schema.js";
+
+export interface MailAccountDoc extends OwnedDoc {
+  readonly id: string;
+  readonly connector_kind: "imap" | "gmail";
+  readonly label: string;
+  readonly lifecycle_state: "active" | "paused" | "reauthorization_required" | "deleting";
+  readonly generation: number;
+  readonly fence_revision: number;
+  readonly sync_sequence: Long;
+  readonly ack_sequence: Long;
+  readonly next_due_at?: Date | null;
+  readonly last_success_at?: Date | null;
+}
+
+export interface MailMessageDoc extends OwnedDoc {
+  readonly id: string;
+  readonly account_id: string;
+  readonly source_epoch: string;
+  readonly source_key: string;
+  readonly received_at: Date;
+  readonly first_observed_at: Date;
+  readonly from: string;
+  readonly to: string;
+  readonly subject: string;
+  readonly snippet?: string;
+  readonly unread: boolean;
+  readonly first_seen_sequence: Long;
+}
+
+// Both functions return null for a missing ID and for an ID of another owner.
+// The caller cannot see the difference, so the API sends the same 404 for both.
+
+export function findAccount(
+  db: Db,
+  ownerId: string,
+  accountId: string,
+): Promise<WithId<MailAccountDoc> | null> {
+  return ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId).findOne({
+    id: accountId,
+  });
+}
+
+export function findMessage(
+  db: Db,
+  ownerId: string,
+  messageId: string,
+): Promise<WithId<MailMessageDoc> | null> {
+  return ownerCollection<MailMessageDoc>(db, COLLECTIONS.mailMessage, ownerId).findOne({
+    id: messageId,
+  });
+}

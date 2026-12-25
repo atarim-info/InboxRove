@@ -129,7 +129,11 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
   });
 
   app.post("/api/auth/logout", async (request, reply) => {
-    await deleteOwnerSession(db, hashToken(request.cookies[SESSION_COOKIE] ?? ""));
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token || !request.ownerSession) {
+      return sendError(request, reply, "unauthenticated");
+    }
+    await deleteOwnerSession(db, request.ownerSession.ownerId, hashToken(token));
     logger.info({ requestId: request.id }, "Logout");
     return reply.clearCookie(SESSION_COOKIE, cookieOptions).code(204).send();
   });

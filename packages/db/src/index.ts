@@ -11,8 +11,10 @@ export {
   type ReconcileResult,
 } from "./backup.js";
 export { connectDatabase, type DatabaseConnection, type Db } from "./connection.js";
+export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";
+export { ownerCollection, type OwnedDoc, type OwnerCollection } from "./owner-collection.js";
 export { findLocalOwner, provisionLocalOwner, type LocalOwner } from "./owner.js";
 export {
   COLLECTIONS,

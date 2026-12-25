@@ -56,6 +56,5 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   app.get("/healthz", async () => ({ status: "ok" }));
-  await app.ready();
   return app;
 }

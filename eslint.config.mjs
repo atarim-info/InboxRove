@@ -31,4 +31,41 @@ export default tseslint.config(
       "no-restricted-properties": "off",
     },
   },
+  {
+    // Every query must have an owner filter. ownerCollection() from @inboxrove/db adds it.
+    files: ["apps/*/src/**/*.ts", "packages/db/src/**/*.ts"],
+    ignores: [
+      // This file adds the owner filter.
+      "packages/db/src/owner-collection.ts",
+      // The login must find the owner first. Only after that is the owner known.
+      "packages/db/src/owner.ts",
+      "packages/db/src/session.ts",
+      // The maintenance commands work on the whole database.
+      "packages/db/src/backup.ts",
+      "packages/db/src/migrate.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "MemberExpression[property.name=/^(collection|command|aggregate)$/]",
+          "MemberExpression[property.value=/^(collection|command|aggregate)$/]",
+          "ObjectPattern > Property[key.name=/^(collection|command|aggregate)$/]",
+        ].map((selector) => ({
+          selector,
+          message:
+            "Use ownerCollection() from @inboxrove/db, so that the query has an owner filter.",
+        })),
+      ],
+    },
+  },
+  {
+    files: ["apps/*/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "mongodb", message: "Use the functions of @inboxrove/db." }] },
+      ],
+    },
+  },
 );
