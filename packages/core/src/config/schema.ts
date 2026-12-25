@@ -46,8 +46,9 @@ const ConfigSchema = z
   .transform((config) => ({
     ...config,
     ALLOWED_ORIGINS: config.ALLOWED_ORIGINS ?? [
-      `http://localhost:${config.PORT}`,
-      `http://127.0.0.1:${config.PORT}`,
+      // URL removes the default port 80, as a browser does.
+      new URL(`http://localhost:${config.PORT}`).origin,
+      new URL(`http://127.0.0.1:${config.PORT}`).origin,
     ],
   }));
 

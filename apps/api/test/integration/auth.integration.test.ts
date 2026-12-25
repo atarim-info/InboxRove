@@ -238,15 +238,23 @@ describe("Built-in owner login", () => {
     expect(res.cookies).toEqual([]);
   });
 
-  it("sends no-store on every API response, also on errors", async () => {
+  it("sends no-store on every response, also on errors and for encoded addresses", async () => {
     const cookie = await loginCookie();
-    const paths = app.registeredRoutes.filter(({ url }) => url.startsWith("/api/"));
-    for (const { method, url } of [...paths, { method: "GET", url: "/api/unknown" }]) {
+    const extraUrls = ["/api/unknown", "/%61pi/auth/session", "/api/%zz"];
+    const extra = extraUrls.map((url) => ({ method: "GET", url }));
+    for (const { method, url } of [...app.registeredRoutes, ...extra]) {
       for (const cookies of [{}, { [SESSION_COOKIE]: cookie }]) {
         const res = await app.inject({ method: method as "GET", url, cookies });
         expect(res.headers["cache-control"], `${method} ${url} ${res.statusCode}`).toBe("no-store");
       }
     }
+  });
+
+  it("returns the normal error form for an address that it cannot decode", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/%zz" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: "invalid_request", requestId: expect.any(String) });
+    expect(res.body).not.toContain("%zz");
   });
 
   it("hides internal error details", async () => {

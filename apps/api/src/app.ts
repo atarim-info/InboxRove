@@ -26,6 +26,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     logger: false,
     genReqId: createRequestId,
     exposeHeadRoutes: false,
+    // Fastify runs no hooks for an address that it cannot decode.
+    frameworkErrors: (_err, request, reply) => {
+      reply.header("cache-control", "no-store");
+      sendError(request, reply, "invalid_request");
+    },
   });
 
   app.decorate("registeredRoutes", []);
@@ -49,10 +54,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   // Browsers and proxies must not keep account or message data.
-  app.addHook("onRequest", async (request, reply) => {
-    if (request.url.startsWith("/api/")) {
-      reply.header("cache-control", "no-store");
-    }
+  // This covers all addresses, because one address can have several encoded forms.
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   app.get("/healthz", async () => ({ status: "ok" }));
