@@ -15,6 +15,7 @@ const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet
 const testDbName = "inboxrove_auth_integration_test";
 const PASSWORD = "fixture-password-1";
 const NEW_PASSWORD = "fixture-password-2";
+const ORIGIN = "http://localhost:3000";
 const PUBLIC_ROUTES = ["GET /healthz", "POST /api/auth/login"];
 
 describe("Built-in owner login", () => {
@@ -40,6 +41,7 @@ describe("Built-in owner login", () => {
     app = await buildApp({
       db: connection.db,
       sessionSecret: "s".repeat(32),
+      allowedOrigins: [ORIGIN],
       logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
       now: () => now,
     });
@@ -51,7 +53,12 @@ describe("Built-in owner login", () => {
   });
 
   const login = (password: string) =>
-    app.inject({ method: "POST", url: "/api/auth/login", payload: { password } });
+    app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: ORIGIN },
+      payload: { password },
+    });
   const getSession = (cookie?: string) =>
     app.inject({
       method: "GET",
@@ -63,17 +70,23 @@ describe("Built-in owner login", () => {
     expect(res.statusCode, res.body).toBe(200);
     return res.cookies.find((c) => c.name === SESSION_COOKIE)?.value as string;
   };
+  const csrfTokenOf = async (cookie: string) =>
+    (await getSession(cookie)).json().csrfToken as string;
 
   it("issues a protected session cookie and resolves the owner", async () => {
     const res = await login(PASSWORD);
     expect(res.statusCode).toBe(200);
-    expect(res.headers["cache-control"]).toBe("no-store");
     const cookie = res.cookies.find((c) => c.name === SESSION_COOKIE);
     expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
 
     const session = await getSession(cookie?.value);
     expect(session.statusCode).toBe(200);
-    expect(session.json()).toEqual({ ownerId, expiresAt: res.json().expiresAt });
+    expect(session.json()).toEqual(res.json());
+    expect(session.json()).toEqual({
+      ownerId,
+      expiresAt: expect.any(String),
+      csrfToken: expect.any(String),
+    });
   });
 
   it("stores neither the password nor the cookie value in the database or logs", async () => {
@@ -126,6 +139,7 @@ describe("Built-in owner login", () => {
       method: "POST",
       url: "/api/auth/logout",
       cookies: { [SESSION_COOKIE]: first },
+      headers: { origin: ORIGIN, "x-csrf-token": await csrfTokenOf(first) },
     });
     expect(res.statusCode).toBe(204);
     expect(res.cookies.find((c) => c.name === SESSION_COOKIE)?.value).toBe("");
@@ -138,6 +152,7 @@ describe("Built-in owner login", () => {
     app = await buildApp({
       db: connection.db,
       sessionSecret: "t".repeat(32),
+      allowedOrigins: [ORIGIN],
       logger: createLogger({ destination: { write: () => undefined } }),
     });
     expect((await getSession(cookie)).statusCode).toBe(401);
@@ -147,7 +162,12 @@ describe("Built-in owner login", () => {
     const statuses: number[] = [];
     for (let i = 0; i < 11; i += 1) {
       // An invalid body also counts, and it does not need a slow password check.
-      const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: {} });
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        headers: { origin: ORIGIN },
+        payload: {},
+      });
       statuses.push(res.statusCode);
     }
     expect(statuses.slice(0, 10)).toEqual(Array<number>(10).fill(400));
@@ -171,6 +191,64 @@ describe("Built-in owner login", () => {
     expect((await app.inject({ method: "GET", url: "/api/unknown" })).statusCode).toBe(401);
   });
 
+  it("rejects every mutation without the right origin and CSRF token", async () => {
+    const [cookie, otherCookie] = [await loginCookie(), await loginCookie()];
+    const token = await csrfTokenOf(cookie);
+    const badHeaders: Record<string, Record<string, string>> = {
+      "no origin": { "x-csrf-token": token },
+      "another site": { origin: "https://evil.example", "x-csrf-token": token },
+      "a similar origin": { origin: `${ORIGIN}.evil.example`, "x-csrf-token": token },
+      "a null origin": { origin: "null", "x-csrf-token": token },
+      "no token": { origin: ORIGIN },
+      "a wrong token": { origin: ORIGIN, "x-csrf-token": "wrong" },
+      "a token of another session": {
+        origin: ORIGIN,
+        "x-csrf-token": await csrfTokenOf(otherCookie),
+      },
+    };
+    const mutations = app.registeredRoutes.filter(
+      ({ method, url }) => method !== "GET" && !PUBLIC_ROUTES.includes(`${method} ${url}`),
+    );
+    expect(mutations.length).toBeGreaterThan(0);
+
+    for (const { method, url } of mutations) {
+      for (const [name, headers] of Object.entries(badHeaders)) {
+        const res = await app.inject({
+          method: method as "POST",
+          url,
+          headers,
+          cookies: { [SESSION_COOKIE]: cookie },
+        });
+        expect(res.statusCode, `${method} ${url} with ${name}`).toBe(403);
+        expect(res.json().code).toBe("csrf_rejected");
+      }
+    }
+    // The rejected logout requests did not end the session.
+    expect((await getSession(cookie)).statusCode).toBe(200);
+  });
+
+  it("rejects a login from another site", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: "https://evil.example" },
+      payload: { password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.cookies).toEqual([]);
+  });
+
+  it("sends no-store on every API response, also on errors", async () => {
+    const cookie = await loginCookie();
+    const paths = app.registeredRoutes.filter(({ url }) => url.startsWith("/api/"));
+    for (const { method, url } of [...paths, { method: "GET", url: "/api/unknown" }]) {
+      for (const cookies of [{}, { [SESSION_COOKIE]: cookie }]) {
+        const res = await app.inject({ method: method as "GET", url, cookies });
+        expect(res.headers["cache-control"], `${method} ${url} ${res.statusCode}`).toBe("no-store");
+      }
+    }
+  });
+
   it("hides internal error details", async () => {
     app = await buildApp({
       db: {
@@ -179,6 +257,7 @@ describe("Built-in owner login", () => {
         },
       } as never,
       sessionSecret: "s".repeat(32),
+      allowedOrigins: [ORIGIN],
       logger: createLogger({ destination: { write: () => undefined } }),
     });
     const res = await login(PASSWORD);

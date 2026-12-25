@@ -14,12 +14,14 @@ declare module "fastify" {
 export interface AppOptions {
   readonly db: Db;
   readonly sessionSecret: string;
+  /** Web origins that may send requests that change data. */
+  readonly allowedOrigins: readonly string[];
   readonly logger: AppLogger;
   readonly now?: () => Date;
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
-  const { db, sessionSecret, logger, now = () => new Date() } = options;
+  const { db, sessionSecret, allowedOrigins, logger, now = () => new Date() } = options;
   const app = Fastify({
     logger: false,
     genReqId: createRequestId,
@@ -46,7 +48,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return sendError(request, reply, "internal_error");
   });
 
-  await registerAuth(app, { db, sessionSecret, logger, now });
+  // Browsers and proxies must not keep account or message data.
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.url.startsWith("/api/")) {
+      reply.header("cache-control", "no-store");
+    }
+  });
+  await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   app.get("/healthz", async () => ({ status: "ok" }));
   await app.ready();
   return app;

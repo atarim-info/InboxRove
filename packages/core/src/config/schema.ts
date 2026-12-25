@@ -11,27 +11,45 @@ const SECRET_FILE_KEYS = [
   "GMAIL_OAUTH_CLIENT_SECRET",
 ] as const;
 
-const ConfigSchema = z.object({
-  APP_ROLE: z.enum(["api", "worker"]).default("api"),
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-  HOST: z.string().trim().min(1).default("127.0.0.1"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  MONGO_URI: z.string().trim().min(1),
-  MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(3),
-  VAULT_KEY_FILE: z.string().trim().min(1),
-  SESSION_SECRET: z.string().trim().min(32),
-  ACK_TOKEN_SECRET: z.string().trim().min(32),
-  POLL_INTERVAL_SECONDS: z.coerce.number().int().min(60).default(300),
-  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
-  NTFY_URL: z.string().url().optional(),
-  NTFY_TOPIC: z.string().trim().min(1).optional(),
-  NTFY_TOKEN: z.string().trim().min(1).optional(),
-  GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
-  GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
-  GMAIL_OAUTH_REDIRECT_URI: z.string().url().optional(),
-});
+// The exact text that a browser sends in the Origin header: scheme, host and port.
+function isWebOrigin(value: string): boolean {
+  return /^https?:/.test(value) && URL.canParse(value) && new URL(value).origin === value;
+}
+
+const ConfigSchema = z
+  .object({
+    APP_ROLE: z.enum(["api", "worker"]).default("api"),
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    HOST: z.string().trim().min(1).default("127.0.0.1"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    ALLOWED_ORIGINS: z
+      .string()
+      .transform((value) => value.split(",").map((origin) => origin.trim()))
+      .refine((origins) => origins.every(isWebOrigin))
+      .optional(),
+    MONGO_URI: z.string().trim().min(1),
+    MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
+    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(3),
+    VAULT_KEY_FILE: z.string().trim().min(1),
+    SESSION_SECRET: z.string().trim().min(32),
+    ACK_TOKEN_SECRET: z.string().trim().min(32),
+    POLL_INTERVAL_SECONDS: z.coerce.number().int().min(60).default(300),
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
+    NTFY_URL: z.string().url().optional(),
+    NTFY_TOPIC: z.string().trim().min(1).optional(),
+    NTFY_TOKEN: z.string().trim().min(1).optional(),
+    GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
+    GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
+    GMAIL_OAUTH_REDIRECT_URI: z.string().url().optional(),
+  })
+  .transform((config) => ({
+    ...config,
+    ALLOWED_ORIGINS: config.ALLOWED_ORIGINS ?? [
+      `http://localhost:${config.PORT}`,
+      `http://127.0.0.1:${config.PORT}`,
+    ],
+  }));
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
 
