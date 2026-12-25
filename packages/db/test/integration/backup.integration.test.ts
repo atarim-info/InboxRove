@@ -225,6 +225,98 @@ describe("Backup and restore with deletion ledger integration", () => {
     expect(existsSync(`${backupFile}.partial`)).toBe(false);
   }, 60_000);
 
+  it("refuses to back up a database without collections", () => {
+    const backupFile = join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz");
+    writeFileSync(backupFile, "previous backup");
+
+    const backup = runOps("ops:backup", {
+      BACKUP_FILE: backupFile,
+      DELETION_LEDGER_FILE: ledgerPath,
+      MONGO_DB_NAME: "inboxrove_backup_typo_test",
+    });
+
+    expect(backup.status, backup.output).not.toBe(0);
+    expect(backup.output).toContain("has no collections");
+    expect(statSync(backupFile).size).toBe("previous backup".length);
+    expect(existsSync(ledgerPath)).toBe(false);
+  }, 60_000);
+
+  it("keeps the previous backup when mongodump fails", () => {
+    const backupFile = join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz");
+    writeFileSync(backupFile, "previous backup");
+    // The database in the URI conflicts with --db, so an installed mongodump fails.
+    // Without the tools, the unknown compose project has no container to run it in.
+    const uri = new URL(mongoUri);
+    uri.pathname = "/another_database";
+
+    const backup = runOps("ops:backup", {
+      BACKUP_FILE: backupFile,
+      DELETION_LEDGER_FILE: ledgerPath,
+      MONGO_URI: uri.toString(),
+      COMPOSE_PROJECT_NAME: "inboxrove-no-such-project",
+    });
+
+    expect(backup.status, backup.output).not.toBe(0);
+    expect(backup.output).toContain("Backup failed");
+    expect(statSync(backupFile).size).toBe("previous backup".length);
+    expect(existsSync(`${backupFile}.partial`)).toBe(false);
+  }, 60_000);
+
+  it("restores cleanly when no account was ever disconnected", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
+    const env = {
+      BACKUP_FILE: join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz"),
+      DELETION_LEDGER_FILE: ledgerPath,
+    };
+
+    const backup = runOps("ops:backup", env);
+    expect(backup.status, backup.output).toBe(0);
+    expect(existsSync(ledgerPath)).toBe(true);
+
+    const restore = runOps("ops:restore", env);
+    expect(restore.status, restore.output).toBe(0);
+    expect(restore.output).toContain("mode=reconciled");
+    expect(await lifecycleStates()).toEqual({ "acct-1": "active" });
+  }, 60_000);
+
+  it("does not replace a lost ledger with an empty one", async () => {
+    await db
+      .collection(COLLECTIONS.deletionLedger)
+      .insertOne({ account_id: "acct-del", owner_id: "owner-1", deleted_at: new Date() });
+
+    const backup = runOps("ops:backup", {
+      BACKUP_FILE: join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz"),
+      DELETION_LEDGER_FILE: ledgerPath,
+    });
+
+    expect(backup.status, backup.output).toBe(0);
+    expect(existsSync(ledgerPath)).toBe(false);
+  }, 60_000);
+
+  it("fails a restore that loads no documents", () => {
+    const env = {
+      BACKUP_FILE: join(mkdtempSync(join(tempDir, "backups-")), "backup.archive.gz"),
+      DELETION_LEDGER_FILE: ledgerPath,
+    };
+    const backup = runOps("ops:backup", env);
+    expect(backup.status, backup.output).toBe(0);
+
+    const restore = runOps("ops:restore", { ...env, MONGO_DB_NAME: "inboxrove_backup_other_test" });
+
+    expect(restore.status, restore.output).toBe(1);
+    expect(restore.output).toContain("No documents were restored");
+  }, 60_000);
+
+  it("keeps the paused count when the restore failed and the ledger is missing", async () => {
+    await db.collection(COLLECTIONS.mailAccount).insertOne(account("acct-1"));
+
+    expect(await connectAndReconcile(mongoUri, testDbName, ledgerPath, false)).toEqual({
+      mode: "maintenance",
+      reason: "restore_failed",
+      pausedAccounts: 1,
+    });
+  });
+
   it.each([
     ["missing", null],
     ["invalid", '{ "entries": ['],
