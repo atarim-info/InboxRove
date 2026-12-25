@@ -43,7 +43,7 @@ Run `pnpm dev:up` and `pnpm dev:seed` before the integration tests.
 - Never widen a provider scope, add a provider write capability, or add an external network call that the task does not name.
 - Never disable, skip or weaken a test to make CI pass. Never use `--no-verify`.
 - Pin every new dependency to an exact version. Record its license in the pull request. Apache-2.0, MIT, BSD and ISC are approved. Ask before you add any other license.
-- Follow the existing code style. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before you push.
+- Follow the existing code style. Run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test` and `pnpm license:check` before you push.
 
 ## When to stop and ask
 
@@ -76,6 +76,29 @@ These are forbidden:
 - any SMTP connection from the application. Test code may send fake mail to the local test server only.
 
 A command that is on neither list is also forbidden. Ask before you add one.
+
+## Read-only Gmail API calls
+
+The Gmail connector also only reads mail. It uses the `gmail.metadata` scope. Use `gmail.readonly` only if task E0 shows that it is necessary and the owner approves it.
+
+The connector may call only these Gmail API methods:
+
+- `users.getProfile`
+- `users.messages.list`
+- `users.messages.get`, with `format=metadata`
+- `users.history.list`
+- `users.labels.list` and `users.labels.get`
+
+OAuth calls to get, refresh and revoke the connector's own tokens are also allowed.
+
+These are forbidden:
+
+- the `gmail.send`, `gmail.compose`, `gmail.insert`, `gmail.modify`, `gmail.labels`, `gmail.settings.basic`, `gmail.settings.sharing` and `https://mail.google.com/` scopes
+- `users.messages.send`, `modify`, `batchModify`, `trash`, `untrash`, `delete`, `batchDelete`, `insert` and `import`
+- the same kind of write on `users.threads`, `users.drafts`, `users.labels` and `users.settings`
+- `users.watch` and `users.stop`
+
+A method that is on neither list is also forbidden. Ask before you add one.
 
 ## Pull requests
 
