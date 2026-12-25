@@ -1,6 +1,7 @@
 export const WORKSPACE_PACKAGE = "@inboxrove/db";
 export {
   connectAndReconcile,
+  prepareBackup,
   readDeletionLedgerFile,
   reconcileRestoredDatabase,
   recordAccountDeletion,
