@@ -1,0 +1,39 @@
+# API errors
+
+Every error response has the same JSON form:
+
+```json
+{
+  "code": "not_found",
+  "message": "Not found.",
+  "retryable": false,
+  "requestId": "0b6f3c1e-7f0a-4c55-9d0e-2f4b8f1f7a10"
+}
+```
+
+- `code` is stable. Use it in a client.
+- `message` is a safe text for the owner. It can change.
+- `retryable` tells if the same request can work later without a change.
+- `requestId` finds the request in the server log.
+
+An error never contains a stack trace, a database error or the text of a mail provider. Those details go only to the server log.
+
+## Codes
+
+| Status | Code                  | Retry | Meaning                                                                          |
+| ------ | --------------------- | ----- | -------------------------------------------------------------------------------- |
+| `400`  | `invalid_request`     | No    | The address, a header or the body is not valid.                                  |
+| `401`  | `unauthenticated`     | No    | The session is missing, expired or signed out.                                   |
+| `401`  | `invalid_credentials` | No    | The password is wrong, or no owner exists.                                       |
+| `403`  | `csrf_rejected`       | No    | The origin or the CSRF token is wrong.                                           |
+| `404`  | `not_found`           | No    | The object is missing, or it belongs to another owner. The response is the same. |
+| `409`  | `stale_generation`    | No    | The account changed after the client loaded it. Load it again.                   |
+| `429`  | `rate_limited`        | Yes   | Too many requests. Wait for the number of seconds in the `Retry-After` header.   |
+| `500`  | `internal_error`      | No    | An error in InboxRove. Look for the `requestId` in the server log.               |
+| `503`  | `service_unavailable` | Yes   | The API cannot reach the database. Try again later.                              |
+
+## Add an error
+
+1. Add the code to `API_ERRORS` in `apps/api/src/errors.ts`.
+2. Add a row to the table above. A test compares the two lists.
+3. Throw `new ApiError("<code>")` in the route.

@@ -28,6 +28,7 @@ export {
   CURRENT_SCHEMA_VERSION,
   type CollectionSchemaSpec,
 } from "./schema.js";
+export { isDatabaseUnavailable } from "./unavailable.js";
 export { withDbTransaction } from "./transaction.js";
 export {
   createOwnerSession,

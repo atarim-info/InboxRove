@@ -11,7 +11,7 @@ import {
   type OwnerSession,
 } from "@inboxrove/db";
 import type { FastifyInstance } from "fastify";
-import { sendError } from "../errors.js";
+import { ApiError, sendError } from "../errors.js";
 import { CSRF_HEADER, csrfTokenFor, isCsrfTokenValid } from "./csrf.js";
 import { MAX_PASSWORD_LENGTH, verifyPassword } from "./password.js";
 
@@ -44,7 +44,10 @@ export interface AuthOptions {
 export async function registerAuth(app: FastifyInstance, options: AuthOptions): Promise<void> {
   const { db, sessionSecret, allowedOrigins, logger, now } = options;
   await app.register(cookie);
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: () => new ApiError("rate_limited"),
+  });
 
   // The database holds only this keyed hash, so a leaked backup cannot open a session.
   const hashToken = (token: string): string =>
