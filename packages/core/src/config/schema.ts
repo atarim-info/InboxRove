@@ -16,6 +16,18 @@ function isWebOrigin(value: string): boolean {
   return /^https?:/.test(value) && URL.canParse(value) && new URL(value).origin === value;
 }
 
+// The connector does the full check. Here, a value with a port or a path stops the start.
+const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
+const NETWORK_PATTERN = /^[0-9a-f.:]+\/\d{1,3}$/i;
+
+/** A list with commas between the values. An empty text is an empty list. */
+const listMatching = (pattern: RegExp) =>
+  z
+    .string()
+    .default("")
+    .transform((value) => (value.trim() === "" ? [] : value.split(",").map((item) => item.trim())))
+    .refine((items) => items.every((item) => pattern.test(item)));
+
 const ConfigSchema = z
   .object({
     APP_ROLE: z.enum(["api", "worker"]).default("api"),
@@ -35,6 +47,8 @@ const ConfigSchema = z
     SESSION_SECRET: z.string().trim().min(32),
     ACK_TOKEN_SECRET: z.string().trim().min(32),
     POLL_INTERVAL_SECONDS: z.coerce.number().int().min(60).default(300),
+    IMAP_ALLOWED_HOSTS: listMatching(HOST_PATTERN),
+    IMAP_ALLOWED_PRIVATE_NETWORKS: listMatching(NETWORK_PATTERN),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
     NTFY_URL: z.string().url().optional(),
     NTFY_TOPIC: z.string().trim().min(1).optional(),

@@ -136,6 +136,39 @@ describe("configuration and fail-closed startup", () => {
     }
   });
 
+  it("reads the permitted mail servers, and refuses ports, paths and single addresses", () => {
+    const env = {
+      MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+      VAULT_KEY_FILE: "vault.key",
+      SESSION_SECRET: "s".repeat(32),
+      ACK_TOKEN_SECRET: "a".repeat(32),
+    };
+    expect(loadConfig(env)).toMatchObject({
+      IMAP_ALLOWED_HOSTS: [],
+      IMAP_ALLOWED_PRIVATE_NETWORKS: [],
+    });
+    expect(
+      loadConfig({
+        ...env,
+        IMAP_ALLOWED_HOSTS: "mail.example.test, imap.example.test",
+        IMAP_ALLOWED_PRIVATE_NETWORKS: "192.168.5.0/24,fd12:3456::/32",
+      }),
+    ).toMatchObject({
+      IMAP_ALLOWED_HOSTS: ["mail.example.test", "imap.example.test"],
+      IMAP_ALLOWED_PRIVATE_NETWORKS: ["192.168.5.0/24", "fd12:3456::/32"],
+    });
+    for (const bad of ["mail.example.test:993", "imaps://mail.example.test", "*", "a,,b"]) {
+      expect(() => loadConfig({ ...env, IMAP_ALLOWED_HOSTS: bad }), bad).toThrow(
+        /IMAP_ALLOWED_HOSTS/,
+      );
+    }
+    for (const bad of ["192.168.5.1", "home/24", "*"]) {
+      expect(() => loadConfig({ ...env, IMAP_ALLOWED_PRIVATE_NETWORKS: bad }), bad).toThrow(
+        /IMAP_ALLOWED_PRIVATE_NETWORKS/,
+      );
+    }
+  });
+
   it("fails with SCHEMA_VERSION_MISMATCH when database schema version differs", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
 
