@@ -12,7 +12,7 @@ import {
   type SyncPage,
 } from "@inboxrove/connector-contract";
 import type { ConnectionLimiter } from "./connection-limiter.js";
-import { toHealthCode } from "./error-map.js";
+import { toConnectorError } from "./error-map.js";
 import {
   createReadOnlyImapClient,
   type ReadOnlyImapClient,
@@ -200,8 +200,7 @@ export class ImapConnector implements MailConnector {
     } catch (error) {
       this.endSession();
       if (signal.aborted) throw new ConnectorError("cancelled");
-      if (error instanceof ConnectorError) throw error;
-      throw new ConnectorError(toHealthCode(error));
+      throw toConnectorError(error);
     }
   }
 

@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -93,6 +93,8 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           next_due_at: { bsonType: ["date", "null"] },
           last_success_at: { bsonType: ["date", "null"] },
           is_truncated: { bsonType: "bool" },
+          health_code: { bsonType: ["string", "null"] },
+          failure_count: { bsonType: "int" },
           lease_id: { bsonType: ["string", "null"] },
           lease_expires_at: { bsonType: ["date", "null"] },
         },

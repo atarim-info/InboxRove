@@ -118,6 +118,8 @@ export async function publishScan(
         $set: {
           sync_sequence: sequence,
           last_success_at: now,
+          health_code: null,
+          failure_count: 0,
           is_truncated: completed.truncated || wasPruned,
           ...(scan.mode === "baseline" && { ack_sequence: sequence }),
         },
