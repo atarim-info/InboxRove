@@ -1,10 +1,28 @@
 import process from "node:process";
 import { DestinationPolicy } from "@inboxrove/connector-imap";
-import { loadConfig, verifyStartup } from "@inboxrove/core";
+import { loadConfig, verifyStartup, type AppConfig } from "@inboxrove/core";
 import { connectDatabase, readSchemaVersion } from "@inboxrove/db";
+import { NtfyNotifier } from "@inboxrove/notify";
 import { readKeyring } from "@inboxrove/vault";
 import { createWorkerLogger } from "./index.js";
-import { startWorker } from "./worker.js";
+import { startWorker, type AlertOptions } from "./worker.js";
+
+const HOUR_MS = 3_600_000;
+
+/** Returns undefined when the operator did not choose an alert server. */
+function createAlerts(config: AppConfig): AlertOptions | undefined {
+  const { NTFY_URL: url, NTFY_TOPIC: topic, NTFY_TOKEN: token } = config;
+  if (!url || !topic) return undefined;
+  const destinations = new DestinationPolicy({
+    allowedHosts: [new URL(url).hostname],
+    allowedPrivateNetworks: config.NTFY_ALLOWED_PRIVATE_NETWORKS,
+  });
+  return {
+    notifier: new NtfyNotifier({ url, topic, token, destinations }),
+    stoppedAfterMs: config.STOPPED_ALERT_HOURS * HOUR_MS,
+    quietMs: config.STOPPED_ALERT_QUIET_HOURS * HOUR_MS,
+  };
+}
 
 const settings = loadConfig();
 const logger = createWorkerLogger(settings.LOG_LEVEL);
@@ -16,7 +34,9 @@ try {
   });
   // Stops here if the key file is damaged, and not later when an account needs it.
   readKeyring(config.VAULT_KEY_FILE);
+  const alerts = createAlerts(config);
   const worker = startWorker({
+    alerts,
     connection,
     readKeys: () => readKeyring(config.VAULT_KEY_FILE),
     logger,
@@ -29,7 +49,10 @@ try {
       }),
     },
   });
-  logger.info({ concurrency: config.WORKER_CONCURRENCY }, "Worker started");
+  logger.info(
+    { concurrency: config.WORKER_CONCURRENCY, hasAlerts: Boolean(alerts) },
+    "Worker started",
+  );
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {

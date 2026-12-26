@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -97,6 +97,9 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
             },
           },
           created_at: { bsonType: "date" },
+          resumed_at: { bsonType: "date" },
+          stopped_alert_at: { bsonType: "date" },
+          is_stopped_alert_open: { bsonType: "bool" },
           label: { bsonType: "string" },
           lifecycle_state: {
             enum: ["active", "paused", "reauthorization_required", "deleting"],
