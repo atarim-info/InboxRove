@@ -8,6 +8,7 @@ import {
   provisionLocalOwner,
   recordHeartbeat,
   releaseLease,
+  requestRefresh,
   type DatabaseConnection,
   type MailAccountDoc,
 } from "@inboxrove/db";
@@ -69,6 +70,14 @@ describe("Refresh and health routes", () => {
     await releaseLease(connection.db, lease, new Date(Date.now() + HOUR_MS));
     expect(await claim()).toBeNull();
     expect((await refresh(id)).json()).toEqual({ status: "scheduled" });
+  });
+
+  it("makes one job when the second request has the earlier time", async () => {
+    const id = await add();
+    const now = Date.now();
+    const request = (time: number) => requestRefresh(connection.db, ownerId, id, new Date(time));
+    expect(await request(now)).toBe("scheduled");
+    expect(await request(now - 5)).toBe("already_scheduled");
   });
 
   it("tries a failed account again, but not before the time that the provider gave", async () => {
