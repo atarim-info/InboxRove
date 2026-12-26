@@ -58,6 +58,8 @@ export async function publishScan(
   lease: AccountLease,
   scan: SyncScan,
   now: Date,
+  /** For the fault tests: runs after the last write and before the commit. */
+  beforeCommit?: () => Promise<void>,
 ): Promise<Publication> {
   const { completed } = scan;
   if (!completed) throw new Error("Only a complete scan can be published");
@@ -126,6 +128,7 @@ export async function publishScan(
       },
       { session },
     );
+    await beforeCommit?.();
     return { sequence: sequence.toBigInt(), addedCount };
   });
 }

@@ -15,10 +15,17 @@ import {
 } from "@inboxrove/db";
 import type { Clock } from "./clock.js";
 
+/** Where a fault test can stop the worker. The names are in the order of a pass. */
+export type CrashPoint =
+  /** The page is here, but it is not in the database. */
+  "after_provider_response" | "after_page_commit" | "inside_publication" | "after_publication";
+
 export interface SyncOptions {
   readonly connection: Pick<DatabaseConnection, "client" | "db">;
   readonly connector: MailConnector;
   readonly clock: Pick<Clock, "now">;
+  /** For the fault tests only. An error from this function stops the pass. */
+  readonly atCrashPoint?: (point: CrashPoint) => Promise<void>;
 }
 
 /**
@@ -49,7 +56,11 @@ export async function syncAccount(
       scan = await readPages(options, lease, await beginScan(options, lease, null), signal);
     }
     signal.throwIfAborted();
-    return await publishScan(connection, lease, scan, clock.now());
+    const publication = await publishScan(connection, lease, scan, clock.now(), () =>
+      reach(options, "inside_publication"),
+    );
+    await reach(options, "after_publication");
+    return publication;
   } finally {
     signal.removeEventListener("abort", cancel);
     await connector.closeOrCancel();
@@ -63,17 +74,24 @@ function needsBaseline(error: unknown): boolean {
   );
 }
 
+async function reach({ atCrashPoint }: SyncOptions, point: CrashPoint): Promise<void> {
+  await atCrashPoint?.(point);
+}
+
 async function readPages(
-  { connection, connector, clock }: SyncOptions,
+  options: SyncOptions,
   lease: AccountLease,
   start: SyncScan,
   signal: AbortSignal,
 ): Promise<SyncScan> {
+  const { connection, connector, clock } = options;
   let scan = start;
   while (scan.request) {
     signal.throwIfAborted();
     const page = await connector.readPage(scan.request);
+    await reach(options, "after_provider_response");
     scan = await stagePage(connection, lease, scan, page, clock.now());
+    await reach(options, "after_page_commit");
   }
   return scan;
 }

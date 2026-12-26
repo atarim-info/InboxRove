@@ -76,6 +76,35 @@ jobs:
         if: always()
         run: pnpm dev:down
 
+  faults:
+    name: Fault tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Start local dev services
+        run: pnpm dev:up
+
+      - name: Fault tests
+        run: pnpm test:faults
+
+      - name: Stop local dev services
+        if: always()
+        run: pnpm dev:down
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
