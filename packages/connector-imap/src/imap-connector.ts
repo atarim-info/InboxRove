@@ -1,9 +1,15 @@
 import {
   ConnectorError,
+  MAX_PAGE_ROWS,
+  normalizeHeaders,
+  type BaselineSession,
+  type BaselineWindow,
   type ConnectionTestResult,
   type ConnectorCapabilities,
-  type ConnectorErrorCode,
   type MailConnector,
+  type MessageRow,
+  type PageRequest,
+  type SyncPage,
 } from "@inboxrove/connector-contract";
 import type { ConnectionLimiter } from "./connection-limiter.js";
 import { toHealthCode } from "./error-map.js";
@@ -12,6 +18,9 @@ import {
   type ReadOnlyImapClient,
   type ReadOnlyImapOptions,
 } from "./guarded-client.js";
+import { decodeState, encodeState, type ScanState } from "./scan-state.js";
+import { extractSnippet } from "./snippet.js";
+import { formatUids } from "./uid-ranges.js";
 
 export interface ImapConnectorOptions extends ReadOnlyImapOptions {
   readonly accountId: string;
@@ -22,13 +31,50 @@ export interface ImapConnectorOptions extends ReadOnlyImapOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** A connection that waits longer than this for the next page is closed. */
+const MAX_IDLE_MS = 10_000;
+const DAY_MS = 86_400_000;
 
-/** Reads one IMAP account. The two sync methods of `MailConnector` are not ready yet. */
-export class ImapConnector implements Pick<
-  MailConnector,
-  "capabilities" | "testConnection" | "closeOrCancel"
-> {
+const FETCH_QUERY = {
+  uid: true,
+  flags: true,
+  internalDate: true,
+  headers: [
+    "FROM",
+    "TO",
+    "SUBJECT",
+    "DATE",
+    "MESSAGE-ID",
+    "CONTENT-TYPE",
+    "CONTENT-TRANSFER-ENCODING",
+  ],
+  // The command guard permits only this range.
+  bodyParts: [{ key: "TEXT", start: 0, maxLength: 2_048 }],
+};
+
+/** An open connection with its place in the limiter. */
+interface Session {
+  readonly client: ReadOnlyImapClient;
+  readonly release: () => void;
+}
+
+/** What `withInbox()` gives to its work. */
+interface Inbox {
+  readonly client: ReadOnlyImapClient;
+  readonly uidValidity: string;
+}
+
+/**
+ * Reads one IMAP account. Make one call at a time.
+ *
+ * The connection stays open between the pages of one pass, because providers limit the number
+ * of sign-ins. It closes after the last page, after an error, after `closeOrCancel()`, and when
+ * no call comes for 10 seconds.
+ */
+export class ImapConnector implements MailConnector {
   private cancellation = new AbortController();
+  private session: Session | undefined;
+  private idleTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly options: ImapConnectorOptions) {}
 
@@ -42,9 +88,7 @@ export class ImapConnector implements Pick<
 
   async testConnection(): Promise<ConnectionTestResult> {
     try {
-      await this.withClient(async (client) => {
-        await client.openInbox();
-      });
+      await this.withInbox(async () => ({ result: undefined, isLast: true }));
       return { status: "supported" };
     } catch (error) {
       const code = error instanceof ConnectorError ? error.code : "unavailable";
@@ -57,59 +101,202 @@ export class ImapConnector implements Pick<
     }
   }
 
+  async beginBaseline({ days }: BaselineWindow, cap: number): Promise<BaselineSession> {
+    return this.withInbox(async ({ client, uidValidity }) => {
+      const found = await searchWindow(client, days, cap);
+      const state: ScanState = {
+        uidValidity,
+        days,
+        cap,
+        ...found,
+        pending: found.window,
+        removals: [],
+        isCompared: false,
+      };
+      const result = { value: encodeState(state), sourceEpoch: uidValidity };
+      return { result, isLast: false };
+    });
+  }
+
+  async readPage(request: PageRequest): Promise<SyncPage> {
+    const start = decodeState(request);
+    return this.withInbox(async ({ client, uidValidity }) => {
+      if (start.uidValidity !== uidValidity) throw new ConnectorError("cursor_invalid");
+      let state = start;
+      // A baseline compares at its end, to find the messages that arrived in the meantime.
+      if (!state.isCompared && state.pending.length === 0) state = await compare(client, state);
+
+      const removals = state.removals.slice(0, MAX_PAGE_ROWS);
+      const pageSize = MAX_PAGE_ROWS - removals.length;
+      // The newest messages have the highest UIDs. They come first.
+      const uids = pageSize > 0 ? state.pending.slice(-pageSize) : [];
+      const content = {
+        upserts: await fetchRows(client, uids),
+        removals: removals.map(String),
+        sourceEpoch: uidValidity,
+      };
+      const next: ScanState = {
+        ...state,
+        pending: state.pending.slice(0, state.pending.length - uids.length),
+        removals: state.removals.slice(removals.length),
+      };
+      const isLast = next.isCompared && next.pending.length + next.removals.length === 0;
+      const value = encodeState(next);
+      return {
+        result: isLast
+          ? { ...content, completedCursor: value, truncated: next.truncated }
+          : { ...content, continuation: value },
+        isLast,
+      };
+    });
+  }
+
   async closeOrCancel(): Promise<void> {
     this.cancellation.abort();
     this.cancellation = new AbortController();
+    this.endSession();
   }
 
-  /** Runs `work` with a new connection. It rejects only with a `ConnectorError`. */
-  private async withClient<T>(work: (client: ReadOnlyImapClient) => Promise<T>): Promise<T> {
-    const { accountId, maxConnections, limiter } = this.options;
+  /**
+   * Runs `work` with the open connection, or with a new one. It rejects only with a
+   * `ConnectorError`. After the last call of a pass, it signs out.
+   */
+  private async withInbox<T>(
+    work: (inbox: Inbox) => Promise<{ readonly result: T; readonly isLast: boolean }>,
+  ): Promise<T> {
     const { signal } = this.cancellation;
+    clearTimeout(this.idleTimer);
     try {
-      return await limiter.run(
-        accountId,
-        maxConnections,
-        () => this.runWithDeadline(work, signal),
-        signal,
-      );
+      if (!this.session?.client.usable) {
+        this.endSession();
+        const release = await this.waitForPlace(signal);
+        this.session = { client: createReadOnlyImapClient(this.options), release };
+      }
+      const { client } = this.session;
+      return await this.withDeadline(signal, async (stopped) => {
+        const run = async () => {
+          if (!client.usable) {
+            await client.connect();
+            await client.openInbox();
+          }
+          return work({ client, uidValidity: readUidValidity(client) });
+        };
+        const { result, isLast } = await Promise.race([run(), stopped]);
+        if (isLast) {
+          // The result is complete, so an error or a slow answer to the sign-out is not important.
+          await Promise.race([client.logout(), stopped]).catch(() => undefined);
+          this.endSession();
+        } else {
+          const idleMs = Math.min(this.timeoutMs, MAX_IDLE_MS);
+          this.idleTimer = setTimeout(() => this.endSession(), idleMs);
+        }
+        return result;
+      });
     } catch (error) {
+      this.endSession();
       if (signal.aborted) throw new ConnectorError("cancelled");
       if (error instanceof ConnectorError) throw error;
       throw new ConnectorError(toHealthCode(error));
     }
   }
 
-  private async runWithDeadline<T>(
-    work: (client: ReadOnlyImapClient) => Promise<T>,
+  private get timeoutMs(): number {
+    return this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  }
+
+  private endSession(): void {
+    clearTimeout(this.idleTimer);
+    this.session?.client.close();
+    this.session?.release();
+    this.session = undefined;
+  }
+
+  /** Waits for a free connection of this account. The returned function gives the place back. */
+  private waitForPlace(signal: AbortSignal): Promise<() => void> {
+    const { accountId, maxConnections, limiter } = this.options;
+    return new Promise((resolve, reject) => {
+      const occupy = () => new Promise<void>((release) => resolve(release));
+      limiter.run(accountId, maxConnections, occupy, signal).catch(reject);
+    });
+  }
+
+  /** The time limits of ImapFlow start again at each step. This one is for all steps together. */
+  private async withDeadline<T>(
     signal: AbortSignal,
+    work: (stopped: Promise<never>) => Promise<T>,
   ): Promise<T> {
-    const client = createReadOnlyImapClient(this.options);
-    // The time limits of ImapFlow start again at each step. This one is for all steps together.
+    signal.throwIfAborted();
     let stop: (error: ConnectorError) => void = () => undefined;
     const stopped = new Promise<never>((_resolve, reject) => {
       stop = reject;
     });
     // The time can end before the first race starts.
     stopped.catch(() => undefined);
-    const stopWith = (code: ConnectorErrorCode) => () => stop(new ConnectorError(code));
-    const cancel = stopWith("cancelled");
+    const cancel = () => stop(new ConnectorError("cancelled"));
     signal.addEventListener("abort", cancel, { once: true });
-    const timer = setTimeout(stopWith("timeout"), this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-
-    const run = async (): Promise<T> => {
-      await client.connect();
-      return await work(client);
-    };
+    const timer = setTimeout(() => stop(new ConnectorError("timeout")), this.timeoutMs);
     try {
-      const result = await Promise.race([run(), stopped]);
-      // The result is complete, so an error or a slow answer to the sign-out is not important.
-      await Promise.race([client.logout(), stopped]).catch(() => undefined);
-      return result;
+      return await work(stopped);
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", cancel);
-      client.close();
     }
   }
+}
+
+function readUidValidity({ mailbox }: ReadOnlyImapClient): string {
+  // Without this number, a UID does not identify a message for longer than one connection.
+  if (!mailbox || !mailbox.uidValidity) throw new ConnectorError("unsupported");
+  return String(mailbox.uidValidity);
+}
+
+/** Finds the newest `cap` messages of the last days. The server compares only the day. */
+async function searchWindow(client: ReadOnlyImapClient, days: number, cap: number) {
+  const since = new Date(Date.now() - days * DAY_MS);
+  const found = await client.search({ since }, { uid: true, strict: true });
+  // The server refused the search. An empty list here would remove all messages.
+  if (!Array.isArray(found)) throw new ConnectorError("unavailable");
+  const uids = [...found].sort((a, b) => a - b);
+  return { window: uids.slice(-cap), truncated: uids.length > cap };
+}
+
+/** Finds the difference between the window of the last pass and the server. */
+async function compare(client: ReadOnlyImapClient, state: ScanState): Promise<ScanState> {
+  // An open connection can miss the newest messages until the next command.
+  await client.noop();
+  const found = await searchWindow(client, state.days, state.cap);
+  const before = new Set(state.window);
+  const after = new Set(found.window);
+  return {
+    ...state,
+    ...found,
+    pending: found.window.filter((uid) => !before.has(uid)),
+    removals: state.window.filter((uid) => !after.has(uid)),
+    isCompared: true,
+  };
+}
+
+/** A message that another client removed in the meantime gives no row. */
+async function fetchRows(
+  client: ReadOnlyImapClient,
+  uids: readonly number[],
+): Promise<MessageRow[]> {
+  if (uids.length === 0) return [];
+  const requested = new Set(uids);
+  const rows = new Map<number, MessageRow>();
+  const observedAt = new Date();
+  for await (const message of client.fetch(formatUids(uids), FETCH_QUERY, { uid: true })) {
+    // A server can also send news about other messages.
+    if (!requested.has(message.uid)) continue;
+    const headers = message.headers ?? Buffer.alloc(0);
+    const snippet = extractSnippet(headers, message.bodyParts?.get("text") ?? Buffer.alloc(0));
+    const internalDate = message.internalDate ? new Date(message.internalDate) : undefined;
+    rows.set(message.uid, {
+      sourceKey: String(message.uid),
+      ...normalizeHeaders(headers, { internalDate, observedAt }),
+      unread: !message.flags?.has("\\Seen"),
+      ...(snippet !== undefined && { snippet }),
+    });
+  }
+  return [...rows.values()];
 }

@@ -18,7 +18,15 @@ export interface ReadOnlyImapOptions {
 /** The part of ImapFlow that InboxRove uses. The guard checks each command of these calls. */
 export type ReadOnlyImapClient = Pick<
   ImapFlow,
-  "capabilities" | "close" | "connect" | "fetch" | "logout" | "mailbox" | "noop" | "search"
+  | "capabilities"
+  | "close"
+  | "connect"
+  | "fetch"
+  | "logout"
+  | "mailbox"
+  | "noop"
+  | "search"
+  | "usable"
 > & {
   /** Opens INBOX with EXAMINE. */
   openInbox(): ReturnType<ImapFlow["mailboxOpen"]>;

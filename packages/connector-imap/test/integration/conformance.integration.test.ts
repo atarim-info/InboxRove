@@ -55,8 +55,8 @@ async function startProxy() {
   };
 }
 
-const notReady = async (): Promise<never> => {
-  throw new Error("The sync methods of the IMAP connector are not ready yet.");
+const notPossible = async (): Promise<never> => {
+  throw new Error("A test must not change the mailbox of this server.");
 };
 
 const harness: ConformanceHarness = {
@@ -73,7 +73,7 @@ const harness: ConformanceHarness = {
     return {
       secret: account.password,
       connect: (password = account.password): MailConnector => {
-        const connector = new ImapConnector({
+        return new ImapConnector({
           accountId: "account-1",
           host: "127.0.0.1",
           port: proxy.port,
@@ -85,12 +85,11 @@ const harness: ConformanceHarness = {
           limiter,
           destinations,
         });
-        return Object.assign(connector, { beginBaseline: notReady, readPage: notReady });
       },
-      deliver: notReady,
-      setUnread: notReady,
-      remove: notReady,
-      startNewEpoch: notReady,
+      deliver: notPossible,
+      setUnread: notPossible,
+      remove: notPossible,
+      startNewEpoch: notPossible,
       setSilent: async (silent) => proxy.setSilent(silent),
       trace: () => proxy.trace,
       close: proxy.close,

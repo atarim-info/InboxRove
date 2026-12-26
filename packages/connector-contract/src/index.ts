@@ -14,4 +14,10 @@ export {
   type PageRequest,
   type SyncPage,
 } from "./connector.js";
-export { normalizeHeaders, type NormalizedHeaders } from "./headers.js";
+export {
+  cleanText,
+  decodeBytes,
+  normalizeHeaders,
+  readHeaderFields,
+  type NormalizedHeaders,
+} from "./headers.js";
