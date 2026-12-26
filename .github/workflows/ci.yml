@@ -105,6 +105,41 @@ jobs:
         if: always()
         run: pnpm dev:down
 
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Start local dev services
+        run: pnpm dev:up
+
+      - name: Seed test IMAP mailboxes
+        run: pnpm dev:seed
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pnpm test:e2e
+
+      - name: Stop local dev services
+        if: always()
+        run: pnpm dev:down
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

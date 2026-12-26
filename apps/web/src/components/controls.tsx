@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 export function Button({
   isPrimary = false,
@@ -13,6 +13,30 @@ export function Button({
       {...props}
       className={`cursor-pointer rounded border px-2.5 py-1 text-sm disabled:cursor-default disabled:opacity-50 ${colors}`}
     />
+  );
+}
+
+/** For a link to another page that looks like the main button. */
+export const LINK_BUTTON_CLASS =
+  "rounded border border-primary bg-primary px-2.5 py-1 text-sm text-primary-foreground hover:opacity-90";
+
+export function TextField({
+  label,
+  onValue,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
+  readonly label: string;
+  readonly onValue: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      {label}
+      <input
+        {...props}
+        onChange={(event) => onValue(event.target.value)}
+        className="rounded border border-border bg-background px-2.5 py-1.5"
+      />
+    </label>
   );
 }
 

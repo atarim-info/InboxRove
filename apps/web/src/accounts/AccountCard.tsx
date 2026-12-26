@@ -1,0 +1,117 @@
+import type { Account } from "@inboxrove/api-types";
+import { useId, useState } from "react";
+import type { ApiClient } from "../api/client.js";
+import { errorText } from "../api/error-text.js";
+import { Button, ErrorNote } from "../components/controls.js";
+import { formatDateTime } from "../format-time.js";
+import { connectorName, describeAccount, isCheckDue } from "./account-state.js";
+import { StateDot } from "./StateDot.js";
+
+export function AccountCard({
+  api,
+  account,
+  onChanged,
+}: {
+  readonly api: ApiClient;
+  readonly account: Account;
+  readonly onChanged: () => void;
+}) {
+  const { id, label, generation, lifecycleState, coverage, lastSuccessAt, nextDueAt } = account;
+  const { text, tone, help } = describeAccount(account);
+  const [error, setError] = useState<unknown>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const titleId = useId();
+  const isChecking = isCheckDue(account);
+
+  const run = async (send: () => Promise<unknown>) => {
+    setIsSending(true);
+    setError(null);
+    try {
+      await send();
+      setIsAsking(false);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setIsSending(false);
+      // Also after an error, because the account can have a new state.
+      onChanged();
+    }
+  };
+  const setPaused = (paused: boolean) =>
+    run(() => api.request("updateAccount", { params: { id }, body: { generation, paused } }));
+
+  return (
+    <li
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rounded-lg border border-border bg-sidebar p-4"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id={titleId} className="min-w-0 truncate font-semibold" title={label}>
+          {label}
+        </h2>
+        <span className="flex items-center gap-1.5 text-sm">
+          <StateDot tone={tone} />
+          {text}
+        </span>
+        <span className="text-sm text-muted-foreground">{connectorName(account)}</span>
+      </div>
+      {help && <p className="text-sm">{help}</p>}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Last complete check</dt>
+        <dd>{lastSuccessAt ? formatDateTime(lastSuccessAt) : "None yet"}</dd>
+        <dt className="text-muted-foreground">Next check</dt>
+        <dd>{isChecking ? "Now" : nextDueAt ? formatDateTime(nextDueAt) : "Not planned"}</dd>
+        <dt className="text-muted-foreground">InboxRove shows</dt>
+        <dd>
+          {`Inbox, last ${coverage.days} days, up to ${coverage.maxMessages.toLocaleString("en")} messages`}
+          {coverage.isTruncated && ". This Inbox has more. InboxRove shows only the newest ones."}
+        </dd>
+      </dl>
+      {error !== null && <ErrorNote>{errorText(error)}</ErrorNote>}
+      {isAsking ? (
+        <div className="flex flex-col gap-2 rounded border border-error p-3 text-sm">
+          <p>
+            InboxRove deletes the password and the message list of this account. The mailbox at the
+            provider does not change.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={isSending}
+              onClick={() => void run(() => api.request("disconnectAccount", { params: { id } }))}
+            >
+              Yes, disconnect
+            </Button>
+            <Button autoFocus disabled={isSending} onClick={() => setIsAsking(false)}>
+              Keep the account
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {lifecycleState === "active" && (
+            <>
+              <Button
+                disabled={isSending || isChecking}
+                onClick={() => void run(() => api.request("refreshAccount", { params: { id } }))}
+              >
+                {isChecking ? "Checking…" : "Check now"}
+              </Button>
+              <Button disabled={isSending} onClick={() => void setPaused(true)}>
+                Pause
+              </Button>
+            </>
+          )}
+          {lifecycleState === "paused" && (
+            <Button disabled={isSending} onClick={() => void setPaused(false)}>
+              Resume
+            </Button>
+          )}
+          <Button disabled={isSending} onClick={() => setIsAsking(true)}>
+            Disconnect
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}

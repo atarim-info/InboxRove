@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { errorText } from "../api/error-text.js";
-import { Button, CenteredPage, ErrorNote } from "../components/controls.js";
+import { Button, CenteredPage, ErrorNote, TextField } from "../components/controls.js";
 
 export function LoginPage({ signIn }: { readonly signIn: (password: string) => Promise<void> }) {
   const [password, setPassword] = useState("");
@@ -25,19 +25,16 @@ export function LoginPage({ signIn }: { readonly signIn: (password: string) => P
     <CenteredPage>
       <h1 className="text-lg font-semibold">InboxRove</h1>
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          Password
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            autoFocus
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="rounded border border-border bg-background px-2.5 py-1.5"
-          />
-        </label>
+        <TextField
+          label="Password"
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          autoFocus
+          required
+          value={password}
+          onValue={setPassword}
+        />
         {error !== null && <ErrorNote>{errorText(error)}</ErrorNote>}
         <Button type="submit" isPrimary disabled={isSending}>
           Sign in

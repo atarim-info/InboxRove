@@ -1,0 +1,52 @@
+import type { Account, HealthCode } from "@inboxrove/api-types";
+
+export type Tone = "success" | "warning" | "error" | "muted";
+
+export interface AccountState {
+  /** A few words for the list. */
+  readonly text: string;
+  readonly tone: Tone;
+  /** What happened, and what the owner can do. Null when there is nothing to do. */
+  readonly help: string | null;
+}
+
+/** The type makes sure that each health code has a text. */
+const HEALTH_HELP: Record<HealthCode, string> = {
+  auth_failed:
+    "The mail server refused the user name or the password. Disconnect the account, then add it again with a new app password.",
+  tls_failed:
+    "The secure connection to the mail server failed. Check the server name and the port. If they are correct, the certificate of the server is not valid.",
+  dns_failed:
+    "The mail server was not found. Check the server name and the internet connection of the InboxRove server.",
+  timeout: "The mail server did not answer in time. InboxRove tries again by itself.",
+  rate_limited:
+    "The provider asked InboxRove to wait. InboxRove tries again by itself at the time of the next check.",
+  unavailable: "The mail server does not work now. InboxRove tries again by itself.",
+  unsupported:
+    "InboxRove cannot use this mail server. The server does not have a function that InboxRove needs.",
+};
+
+const STALE_HELP =
+  "The last complete check is more than 15 minutes ago, so new mail can be missing. Check that the InboxRove worker runs.";
+
+/** True while the worker has this account, or will take it in some seconds. */
+export function isCheckDue({ lifecycleState, nextDueAt }: Account, now = Date.now()): boolean {
+  return lifecycleState === "active" && nextDueAt !== null && Date.parse(nextDueAt) <= now;
+}
+
+export function describeAccount(account: Account): AccountState {
+  const { lifecycleState, health } = account;
+  const help = health.code && HEALTH_HELP[health.code];
+  if (lifecycleState === "paused") return { text: "Paused", tone: "muted", help: null };
+  if (lifecycleState === "deleting") return { text: "Disconnecting", tone: "muted", help: null };
+  if (lifecycleState === "reauthorization_required") {
+    return { text: "Sign-in refused", tone: "error", help: help ?? HEALTH_HELP.auth_failed };
+  }
+  if (health.status === "failed") return { text: "Not working", tone: "error", help };
+  if (health.isStale) return { text: "Old data", tone: "warning", help: STALE_HELP };
+  if (health.status === "syncing") return { text: "First check", tone: "muted", help: null };
+  return { text: "OK", tone: "success", help: null };
+}
+
+export const connectorName = ({ connectorKind }: Account): string =>
+  connectorKind === "imap" ? "IMAP" : "Gmail";
