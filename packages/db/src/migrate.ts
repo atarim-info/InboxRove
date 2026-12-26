@@ -25,8 +25,12 @@ export async function migrateDatabase(
       await db.command({ collMod: spec.name, validator: spec.validator });
     }
 
+    const collection = db.collection(spec.name);
+    for (const { name } of await collection.listIndexes().toArray()) {
+      if (spec.oldIndexes?.includes(name as string)) await collection.dropIndex(name as string);
+    }
     if (spec.indexes.length > 0) {
-      await db.collection(spec.name).createIndexes([...spec.indexes]);
+      await collection.createIndexes([...spec.indexes]);
     }
   }
 

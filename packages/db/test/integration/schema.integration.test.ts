@@ -58,10 +58,10 @@ describe("Database schema bootstrap integration", () => {
     });
 
     const first = await migrateDatabase(db);
-    expect(first).toEqual({ version: 9, applied: true });
+    expect(first).toEqual({ version: 10, applied: true });
 
     const second = await migrateDatabase(db);
-    expect(second).toEqual({ version: 9, applied: false });
+    expect(second).toEqual({ version: 10, applied: false });
 
     const verified = await verifyStartup(
       { readSchemaVersion: () => readSchemaVersion(db) },
@@ -73,7 +73,17 @@ describe("Database schema bootstrap integration", () => {
         ACK_TOKEN_SECRET: "a".repeat(32),
       },
     );
-    expect(verified.schemaVersion).toBe(9);
+    expect(verified.schemaVersion).toBe(10);
+  });
+
+  it("replaces the search index of an older version", async () => {
+    const collection = client.db(testDbName).collection(COLLECTIONS.mailMessage);
+    await collection.dropIndex("idx_message_owner_search");
+    await collection.createIndex({ subject: "text" }, { name: "idx_message_search" });
+    await migrateDatabase(client.db(testDbName));
+    const names = (await collection.listIndexes().toArray()).map(({ name }) => name as string);
+    expect(names).toContain("idx_message_owner_search");
+    expect(names).not.toContain("idx_message_search");
   });
 
   it("enforces unique (account_id, source_epoch, source_key) and Int64 round trips", async () => {

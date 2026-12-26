@@ -140,9 +140,12 @@ export async function countNewMessages(
   accountId: string,
 ): Promise<number> {
   const account = await accounts(db, ownerId).findOne({ id: accountId });
-  if (!account) return 0;
-  return messages(db, ownerId).countDocuments({
-    account_id: accountId,
+  return account ? countNewMessagesOf(db, account) : 0;
+}
+
+export function countNewMessagesOf(db: Db, account: MailAccountDoc): Promise<number> {
+  return messages(db, account.owner_id).countDocuments({
+    account_id: account.id,
     first_seen_sequence: { $gt: account.ack_sequence },
   });
 }

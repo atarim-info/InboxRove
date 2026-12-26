@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -19,6 +19,8 @@ export interface CollectionSchemaSpec {
   readonly name: string;
   readonly validator: Record<string, unknown>;
   readonly indexes: readonly IndexDescription[];
+  /** Names of old indexes. The migration deletes them before it makes the new ones. */
+  readonly oldIndexes?: readonly string[];
 }
 
 export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
@@ -198,10 +200,18 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         name: "idx_message_account_list",
       },
       {
-        key: { from: "text", to: "text", subject: "text" },
-        name: "idx_message_search",
+        key: { owner_id: 1, account_id: 1, first_seen_sequence: 1 },
+        name: "idx_message_new_count",
+      },
+      {
+        key: { owner_id: 1, from: "text", to: "text", subject: "text" },
+        name: "idx_message_owner_search",
+        // The language of a message is not known. With a language, MongoDB ignores words such
+        // as "the".
+        default_language: "none",
       },
     ],
+    oldIndexes: ["idx_message_search"],
   },
   {
     name: COLLECTIONS.messageIdentity,
