@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -240,6 +240,9 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           source_key: { bsonType: "string" },
           first_observed_at: { bsonType: "date" },
           first_seen_sequence: { bsonType: "long" },
+          received_at: { bsonType: "date" },
+          is_baseline: { bsonType: "bool" },
+          problem_code: { bsonType: "string" },
         },
       },
     },

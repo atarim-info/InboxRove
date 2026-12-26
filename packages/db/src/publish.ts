@@ -24,12 +24,18 @@ export const MESSAGE_LIMIT = 1_000;
 const DAY_MS = 86_400_000;
 
 /** A small receipt. It stays when the message leaves the window, so that it is not new again. */
-interface MessageIdentityDoc extends OwnedDoc {
+export interface MessageIdentityDoc extends OwnedDoc {
   readonly account_id: string;
   readonly source_epoch: string;
   readonly source_key: string;
   readonly first_observed_at: Date;
   readonly first_seen_sequence: Long;
+  /** The time of the provider. It is missing when the provider gave no usable time. */
+  readonly received_at?: Date;
+  /** True when a baseline found the message. Then the delay says nothing. */
+  readonly is_baseline?: boolean;
+  /** The health code of the account before this pass, if the pass before it failed. */
+  readonly problem_code?: string;
 }
 
 export interface Publication {
@@ -80,10 +86,10 @@ export async function publishScan(
       db,
       session,
       lease,
-      scan.sourceEpoch,
-      [...rows.keys()],
-      sequence,
-      now,
+      scan,
+      [...rows.values()],
+      { first_observed_at: now, first_seen_sequence: sequence },
+      account.health_code ?? null,
     );
 
     if (scan.mode === "baseline") {
@@ -172,11 +178,12 @@ async function saveReceipts(
   db: Db,
   session: ClientSession,
   { accountId, ownerId }: AccountLease,
-  sourceEpoch: string,
-  keys: readonly string[],
-  sequence: Long,
-  now: Date,
+  { sourceEpoch, mode }: SyncScan,
+  rows: readonly MessageRow[],
+  receipt: Receipt,
+  problemCode: string | null,
 ) {
+  const keys = rows.map(({ sourceKey }) => sourceKey);
   const existing = await identities(db, ownerId)
     .find(
       { account_id: accountId, source_epoch: sourceEpoch, source_key: { $in: keys } },
@@ -184,15 +191,17 @@ async function saveReceipts(
     )
     .toArray();
   const receipts = new Map<string, Receipt>(existing.map((doc) => [doc.source_key, doc]));
-  const missing = keys.filter((key) => !receipts.has(key));
-  const receipt: Receipt = { first_observed_at: now, first_seen_sequence: sequence };
-  for (const key of missing) receipts.set(key, receipt);
+  const missing = rows.filter(({ sourceKey }) => !receipts.has(sourceKey));
+  for (const { sourceKey } of missing) receipts.set(sourceKey, receipt);
   await identities(db, ownerId).insertMany(
-    missing.map((key) => ({
+    missing.map((row) => ({
       account_id: accountId,
       source_epoch: sourceEpoch,
-      source_key: key,
+      source_key: row.sourceKey,
       ...receipt,
+      ...(!row.dateIsFallback && { received_at: row.receivedAt }),
+      is_baseline: mode === "baseline",
+      ...(problemCode && { problem_code: problemCode }),
     })),
     { session },
   );

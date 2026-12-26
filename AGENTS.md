@@ -26,6 +26,7 @@ Use Node.js from `.nvmrc` and `pnpm` from `packageManager` in `package.json`. In
 | Create the owner, or change password   | `pnpm owner:provision`           |
 | Create or change the credential key    | `pnpm vault:rotate`              |
 | Check a real mailbox (owner only)      | `pnpm verify:live`               |
+| Show how fast new mail appears         | `pnpm report:freshness`          |
 | Start the API                          | `pnpm start:api`                 |
 | Start the worker                       | `pnpm start:worker`              |
 | Back up the database                   | `pnpm ops:backup`                |
