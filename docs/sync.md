@@ -58,3 +58,20 @@ The time before the next try doubles after each failure in a row. A random part 
 | 6 or more        | 15 to 30 minutes |
 
 If the provider asks for a longer time, InboxRove waits that long, but 24 hours at most. A complete pass sets the counter to zero. Each account has its own counter, so a failure does not delay other accounts.
+
+## Pause, resume and disconnect
+
+Each account has a generation number. Pause, resume and disconnect increase it. A job works only for the generation that it started with, so a running job cannot publish after one of these steps.
+
+- **Pause** stops the sync. The messages stay in the list, and the API marks them as stale after 15 minutes.
+- **Resume** continues at the last published position. Mail that arrived during the pause counts as new.
+- **Disconnect** deletes the account from InboxRove. It changes nothing at the mail provider.
+
+A disconnect has these steps:
+
+1. Mark the account as `deleting`, end its lease and delete its password, all in one transaction.
+2. Add the account to the deletion ledger. See the [backup runbook](runbook/backup-restore.md).
+3. Delete the messages, the receipts, the staging data and the position.
+4. Delete the account.
+
+If a step fails, the account stays in the state `deleting`. A second disconnect continues. `finishDisconnects` does the same for all such accounts.
