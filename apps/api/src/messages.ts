@@ -1,5 +1,7 @@
 import type { Message } from "@inboxrove/api-types";
 import {
+  acknowledgeAccount,
+  countNewMessagesOf,
   findAccount,
   findMessage,
   listMessages,
@@ -11,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import { ID_PARAMS, ownerIdOf } from "./accounts.js";
 import type { AppOptions } from "./app.js";
 import { ApiError } from "./errors.js";
-import { createPublicationToken } from "./publication-token.js";
+import { createPublicationToken, readPublicationToken } from "./publication-token.js";
 import { createToken, readToken, type TokenContext } from "./signed-token.js";
 
 interface ListQuery {
@@ -101,6 +103,31 @@ export function registerMessages(
       const account = message && (await findAccount(db, ownerId, message.account_id));
       if (!account || account.lifecycle_state === "deleting") throw new ApiError("not_found");
       return toMessage(message, account);
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { publicationToken: string } }>(
+    "/api/accounts/:id/acknowledgements",
+    {
+      schema: {
+        params: ID_PARAMS,
+        body: {
+          type: "object",
+          required: ["publicationToken"],
+          properties: { publicationToken: { type: "string", minLength: 1, maxLength: 1_024 } },
+        },
+      },
+    },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const { id } = request.params;
+      const current = await findAccount(db, ownerId, id);
+      if (!current) throw new ApiError("not_found");
+      const seen = readPublicationToken(ackTokenSecret, current, request.body.publicationToken);
+      if (!seen) throw new ApiError("invalid_request");
+      const result = await acknowledgeAccount(db, ownerId, id, seen);
+      if (result.status !== "ok") throw new ApiError(result.status);
+      return { accountId: id, newCount: await countNewMessagesOf(db, result.account) };
     },
   );
 }

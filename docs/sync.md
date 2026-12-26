@@ -87,3 +87,12 @@ FAULT_SEED=17 pnpm test:faults
 ```
 
 `FAULT_RUNS` changes the number of schedules.
+
+## New messages
+
+Each publication has a number, the account sequence. A message is new when it came after the sequence that the owner acknowledged.
+
+- `GET /api/messages` gives a signed publication token for each account. The token has the sequence that the owner sees.
+- `POST /api/accounts/{id}/acknowledgements` with this token acknowledges all messages of the account up to this sequence, not only the messages on the page.
+- The acknowledged sequence never goes down. A token from an old browser tab changes nothing.
+- An acknowledgement does not change a message at the mail provider.

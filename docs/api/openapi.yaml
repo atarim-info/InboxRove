@@ -266,8 +266,8 @@ paths:
       summary: Acknowledges all new mail of the account, up to the state that the client saw.
       description: |
         It covers the whole account, not only the visible page. It changes no mail at the
-        provider. A token from an old account generation gives a 409.
-      x-planned: true
+        provider. A token from an old account generation gives a 409. A token that this server
+        did not make for this account gives a 400.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
