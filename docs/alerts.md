@@ -14,6 +14,15 @@ An alert has only a generic text, for example "2 new messages in 1 account". It 
 
 For your own server in a private network, also set `NTFY_ALLOWED_PRIVATE_NETWORKS`. An address with `http:` is possible only together with this setting, because the token travels without encryption.
 
+## Alert for new mail
+
+After each check that finds new mail, InboxRove sends one alert for the account, for example "2 new messages in 1 account".
+
+- The first check of a new account sends no alert.
+- No message is in two alerts. Messages that you acknowledged before the alert are not in it.
+- If the alert server does not work at that moment, this alert is lost. The new count in the web page stays correct.
+- `NEW_MAIL_ALERTS=off` turns these alerts off.
+
 ## Alert for an account that stopped
 
 InboxRove sends one alert when an account has no complete check for 2 hours. It sends one more alert when the account works again.

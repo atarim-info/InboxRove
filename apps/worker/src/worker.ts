@@ -8,6 +8,7 @@ import {
 } from "@inboxrove/connector-imap";
 import {
   claimDueAccount,
+  claimNewMailAlert,
   findAccount,
   findCredential,
   recordHeartbeat,
@@ -43,6 +44,7 @@ export interface WorkerOptions {
 
 export interface AlertOptions {
   readonly notifier: Notifier;
+  readonly hasNewMailAlerts: boolean;
   /** Zero turns this alert off. */
   readonly stoppedAfterMs: number;
   readonly quietMs: number;
@@ -58,6 +60,7 @@ export function startWorker(options: WorkerOptions): RunningWorker {
   const { connection, logger, concurrency, pollIntervalMs, alerts } = options;
   const { db } = connection;
   const limiter = new ConnectionLimiter();
+  const onAlertError = (err: unknown) => logger.error({ err }, "Cannot send an alert");
 
   const scheduler = new Scheduler({
     leases: {
@@ -69,6 +72,19 @@ export function startWorker(options: WorkerOptions): RunningWorker {
       connection,
       clock: systemClock,
       connectorFor: (lease) => createConnector(options, limiter, lease),
+      onPublished: async ({ ownerId, accountId }) => {
+        if (!alerts?.hasNewMailAlerts) return;
+        try {
+          const messageCount = await claimNewMailAlert(db, ownerId, accountId);
+          if (messageCount === 0) return;
+          // Do not wait: a slow alert server must not delay the sync.
+          alerts.notifier
+            .send({ type: "new_mail", accountCount: 1, messageCount })
+            .catch(onAlertError);
+        } catch (err) {
+          onAlertError(err);
+        }
+      },
       onFailure: ({ accountId }, error) => {
         if (error instanceof ConnectorError) {
           logger.warn({ accountId, code: error.code }, "Sync failed");
@@ -87,8 +103,7 @@ export function startWorker(options: WorkerOptions): RunningWorker {
   const stopping = new AbortController();
   const heartbeat = keepHeartbeat(options, stopping.signal);
   if (alerts && alerts.stoppedAfterMs > 0) {
-    const onError = (err: unknown) => logger.error({ err }, "Cannot send an alert");
-    void runWatchdog({ ...alerts, db, clock: systemClock, onError }, stopping.signal);
+    void runWatchdog({ ...alerts, db, clock: systemClock, onError: onAlertError }, stopping.signal);
   }
   return {
     stop: async () => {

@@ -42,7 +42,7 @@ const ConfigSchema = z
       .optional(),
     MONGO_URI: z.string().trim().min(1),
     MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
-    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(12),
+    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(13),
     VAULT_KEY_FILE: z.string().trim().min(1),
     DELETION_LEDGER_FILE: z.string().trim().min(1).default("secrets/deletion-ledger.json"),
     SESSION_SECRET: z.string().trim().min(32),
@@ -57,6 +57,7 @@ const ConfigSchema = z
       .string()
       .regex(/^[\w-]{1,64}$/)
       .optional(),
+    NEW_MAIL_ALERTS: z.enum(["on", "off"]).default("on"),
     STOPPED_ALERT_HOURS: z.coerce.number().min(0).max(720).default(2),
     STOPPED_ALERT_QUIET_HOURS: z.coerce.number().min(0).max(720).default(6),
     NTFY_ALLOWED_PRIVATE_NETWORKS: listMatching(NETWORK_PATTERN),
