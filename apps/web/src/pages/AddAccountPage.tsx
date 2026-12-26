@@ -51,7 +51,7 @@ export function AddAccountPage({
   };
 
   return (
-    <Shell signOut={signOut} error={null}>
+    <Shell title="Add an account" signOut={signOut} error={null}>
       <main className="mx-auto w-full max-w-xl flex-1 overflow-y-auto p-4">
         <h1 className="mb-4 text-lg font-semibold">Add an account</h1>
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">

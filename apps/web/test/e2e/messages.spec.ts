@@ -38,7 +38,7 @@ test("filters, searches, pages and opens messages without a change at the provid
     await expect(details.getByText(HTML_SUBJECT, { exact: true })).toBeVisible();
     await expect(details.getByText(`Text of ${HTML_SUBJECT}`)).toBeVisible();
     await expect(details.getByText("Unread at the provider")).toBeVisible();
-    await expect(page).toHaveTitle("InboxRove");
+    await expect(page).toHaveTitle("Messages – InboxRove");
     await expect(page.locator("main b, main script")).toHaveCount(0);
 
     // A new check reads the state at the provider again. The message is still unread there.
