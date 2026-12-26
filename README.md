@@ -74,6 +74,21 @@ pnpm api:mock
 
 It listens on `http://127.0.0.1:3100`. Set `API_MOCK_PORT` to use another port.
 
+## Web app
+
+The web app is in `apps/web`. It uses React, Vite and Tailwind CSS. To develop it with the mock server:
+
+1. Run `pnpm build`.
+2. In one terminal, run `pnpm api:mock`.
+3. In a second terminal, run `pnpm dev`.
+4. Open `http://localhost:5173`. Any password works, except `wrong-password`.
+
+To use the real API instead of the mock server:
+
+1. Add `ALLOWED_ORIGINS=http://localhost:5173` to `apps/api/.env`. If the API runs already, restart it.
+2. Start the API with `pnpm start:api`.
+3. Set the environment variable `API_URL` to `http://127.0.0.1:3000`, then run `pnpm dev`.
+
 ## License
 
 Copyright 2026 InboxRove contributors.
