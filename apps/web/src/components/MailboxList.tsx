@@ -15,17 +15,25 @@ export function sortAccounts(accounts: readonly Account[], order: MailboxOrder):
 
 export function MailboxList({
   accounts,
+  newCounts,
   selectedId,
   onSelect,
 }: {
   readonly accounts: readonly Account[];
+  /** The number of new messages for each account ID. */
+  readonly newCounts: ReadonlyMap<string, number>;
   /** Null for all accounts. */
   readonly selectedId: string | null;
   readonly onSelect: (accountId: string | null) => void;
 }) {
+  const total = [...newCounts.values()].reduce((sum, count) => sum + count, 0);
   return (
     <ul className="flex flex-col gap-0.5">
-      <MailboxItem isSelected={selectedId === null} onSelect={() => onSelect(null)}>
+      <MailboxItem
+        isSelected={selectedId === null}
+        newCount={total}
+        onSelect={() => onSelect(null)}
+      >
         <span className="text-sm font-medium">All accounts</span>
       </MailboxItem>
       {accounts.map((account) => {
@@ -34,6 +42,7 @@ export function MailboxList({
           <MailboxItem
             key={account.id}
             isSelected={selectedId === account.id}
+            newCount={newCounts.get(account.id) ?? 0}
             onSelect={() => onSelect(account.id)}
           >
             <span className="flex items-baseline gap-2">
@@ -56,10 +65,12 @@ export function MailboxList({
 
 function MailboxItem({
   isSelected,
+  newCount,
   onSelect,
   children,
 }: {
   readonly isSelected: boolean;
+  readonly newCount: number;
   readonly onSelect: () => void;
   readonly children: ReactNode;
 }) {
@@ -69,11 +80,17 @@ function MailboxItem({
         type="button"
         aria-current={isSelected}
         onClick={onSelect}
-        className={`w-full cursor-pointer rounded border px-2 py-1 text-left ${
+        className={`flex w-full cursor-pointer items-start justify-between gap-2 rounded border px-2 py-1 text-left ${
           isSelected ? "border-primary bg-background" : "border-transparent hover:bg-background"
         }`}
       >
-        {children}
+        <span className="min-w-0">{children}</span>
+        {newCount > 0 && (
+          <span className="shrink-0 rounded bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">
+            {newCount}
+            <span className="sr-only"> new</span>
+          </span>
+        )}
       </button>
     </li>
   );

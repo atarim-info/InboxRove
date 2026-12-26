@@ -11,6 +11,7 @@ import { EmptyList } from "../messages/EmptyList.js";
 import { NO_FILTER, loadMessages, type MessageFilter } from "../messages/load-messages.js";
 import { MessageDetails } from "../messages/MessageDetails.js";
 import { MessageRow } from "../messages/MessageRow.js";
+import { NewMailBar } from "../messages/NewMailBar.js";
 import { useCheckPoll } from "../refresh/use-check-poll.js";
 import { useVisibleRefresh } from "../refresh/use-visible-refresh.js";
 
@@ -31,6 +32,8 @@ export function MonitorPage({
   const [order, setOrder] = useState<MailboxOrder>("name");
   const [mailboxWidth, setMailboxWidth] = useState(240);
   const [detailsHeight, setDetailsHeight] = useState(40);
+  const [isSending, setIsSending] = useState(false);
+  const [actionError, setActionError] = useState<unknown>(null);
   const areas = useRef<HTMLDivElement>(null);
 
   const changeFilter = useCallback((change: Partial<MessageFilter>) => {
@@ -72,8 +75,32 @@ export function MonitorPage({
   // A refresh can bring a new state of the selected message.
   const message = data?.messages.find(({ id }) => id === selected?.id) ?? selected;
 
+  const shownNewMail =
+    data?.newMail.filter((item) => shownAccounts.some(({ id }) => id === item.accountId)) ?? [];
+
+  /** The API has one request for each account. The token covers only what this page showed. */
+  const acknowledge = async () => {
+    setIsSending(true);
+    setActionError(null);
+    const results = await Promise.allSettled(
+      shownNewMail
+        .filter(({ newCount }) => newCount > 0)
+        .map(({ accountId, publicationToken }) =>
+          api.request("acknowledgeAccount", {
+            params: { id: accountId },
+            body: { publicationToken },
+          }),
+        ),
+    );
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) setActionError(failed.reason);
+    setIsSending(false);
+    reload();
+  };
+
   /** Asks the worker for a check of the shown accounts, and shows the messages again. */
   const checkNow = async () => {
+    setActionError(null);
     const active = shownAccounts.filter(({ lifecycleState }) => lifecycleState === "active");
     // The reload shows the state of an account that the server refused.
     await Promise.allSettled(
@@ -85,7 +112,7 @@ export function MonitorPage({
   return (
     <Shell
       signOut={signOut}
-      error={error}
+      error={actionError ?? error}
       actions={
         <Button onClick={() => void checkNow()} aria-busy={isRefreshing}>
           Refresh
@@ -116,6 +143,7 @@ export function MonitorPage({
           {data && (
             <MailboxList
               accounts={sortAccounts(data.accounts, order)}
+              newCounts={new Map(data.newMail.map((item) => [item.accountId, item.newCount]))}
               selectedId={filter.accountId}
               onSelect={(accountId) => changeFilter({ accountId })}
             />
@@ -161,6 +189,12 @@ export function MonitorPage({
             </Button>
           </div>
           <StaleNote accounts={shownAccounts} />
+          <NewMailBar
+            newMail={shownNewMail}
+            isOneAccount={filter.accountId !== null}
+            isSending={isSending}
+            onAcknowledge={() => void acknowledge()}
+          />
           <section
             aria-label="Messages"
             aria-busy={isRefreshing}

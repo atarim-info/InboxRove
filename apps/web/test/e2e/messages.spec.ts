@@ -1,25 +1,8 @@
-import { ImapTestServer, type TestServerMail } from "@inboxrove/test-kit";
+import { ImapTestServer } from "@inboxrove/test-kit";
 import { addAccount, expect, test } from "./fixtures.js";
+import { PASSWORD, USER, mail } from "./test-mail.js";
 
-const USER = "owner@example.test";
-const PASSWORD = "fake-list-password";
 const HTML_SUBJECT = "<script>document.title='attack'</script><b>Invoice</b>";
-
-const mail = (subject: string, minutesAgo: number, unread: boolean): TestServerMail => {
-  const receivedAt = new Date(Date.now() - minutesAgo * 60_000);
-  return {
-    headers: [
-      "From: Ann Example <ann@example.test>",
-      `To: ${USER}`,
-      `Subject: ${subject}`,
-      `Date: ${receivedAt.toUTCString().replace("GMT", "+0000")}`,
-      "Content-Type: text/plain; charset=utf-8",
-    ].join("\r\n"),
-    body: `Text of ${subject}`,
-    receivedAt,
-    unread,
-  };
-};
 
 test("filters, searches, pages and opens messages without a change at the provider", async ({
   ownerPage: page,
