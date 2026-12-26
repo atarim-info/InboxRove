@@ -12,6 +12,9 @@ Thumbs.db
 !.env.example
 /secrets/
 
+# The pilot installation: secrets, backups and settings. Never commit these.
+/pilot-data/
+
 # Local backups contain private mail metadata. Never commit these.
 /backups/
 spike/**/.env

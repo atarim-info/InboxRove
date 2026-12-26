@@ -1,0 +1,144 @@
+# The pilot installation on one computer. See docs/runbook/pilot.md.
+# PILOT_DIR has the secrets, the deletion ledger, the backups and your settings.
+name: inboxrove-pilot
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
+x-app-environment: &app-environment
+  MONGO_URI: mongodb://mongo:27017/?replicaSet=rs0
+  VAULT_KEY_FILE: /pilot/secrets/vault.key
+  SESSION_SECRET_FILE: /pilot/secrets/session-secret
+  ACK_TOKEN_SECRET_FILE: /pilot/secrets/ack-token-secret
+  DELETION_LEDGER_FILE: /pilot/state/deletion-ledger.json
+
+x-settings: &settings
+  - path: ${PILOT_DIR:-../pilot-data}/settings.env
+    required: false
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    # The database has no password, so only this network can reach it.
+    networks: [database]
+    # The first check starts the replica set. InboxRove needs one for its transactions.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { rs.status(); } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}); } quit(db.hello().isWritablePrimary ? 0 : 1);",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  api:
+    <<: *service
+    image: inboxrove-app
+    build: &build
+      context: ..
+      dockerfile: infra/pilot/Dockerfile
+      target: app
+    user: ${PILOT_USER:-1000:1000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [database, web]
+    env_file: *settings
+    environment:
+      <<: *app-environment
+      HOST: 0.0.0.0
+      ALLOWED_ORIGINS: ${PILOT_ORIGIN:-http://localhost:${PILOT_PORT:-3000},http://127.0.0.1:${PILOT_PORT:-3000}}
+    volumes:
+      - ${PILOT_DIR:-../pilot-data}/secrets:/pilot/secrets:ro
+      - ${PILOT_DIR:-../pilot-data}/state:/pilot/state
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    <<: *service
+    image: inboxrove-app
+    build: *build
+    command: ["apps/worker/dist/main.js"]
+    user: ${PILOT_USER:-1000:1000}
+    # The worker saves its place in the database, and gives back its accounts before it stops.
+    stop_grace_period: 30s
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [database, outbound]
+    env_file: *settings
+    environment:
+      <<: *app-environment
+      APP_ROLE: worker
+    volumes:
+      - ${PILOT_DIR:-../pilot-data}/secrets:/pilot/secrets:ro
+
+  web:
+    <<: *service
+    image: inboxrove-web
+    build:
+      <<: *build
+      target: web
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [web]
+    ports:
+      - "127.0.0.1:${PILOT_PORT:-3000}:8080"
+    tmpfs: ["/tmp", "/config", "/data"]
+
+  # For the maintenance commands: docker compose run --rm tools <script>
+  tools:
+    image: inboxrove-tools
+    profiles: [tools]
+    build:
+      <<: *build
+      target: tools
+    user: ${PILOT_USER:-1000:1000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [database, outbound]
+    environment:
+      <<: *app-environment
+      BACKUP_FILE: /pilot/backups/inboxrove.archive.gz
+    volumes:
+      - type: bind
+        source: ${PILOT_DIR:-../pilot-data}
+        target: /pilot
+        bind:
+          create_host_path: false
+
+networks:
+  database:
+    internal: true
+  web:
+  outbound:
+
+volumes:
+  mongo-data:
+  mongo-config:
