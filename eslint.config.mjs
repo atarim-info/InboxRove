@@ -1,6 +1,11 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
+const GUARDED_IMAP_ONLY = {
+  group: ["imapflow", "imapflow/*"],
+  message: "Use createReadOnlyImapClient() from @inboxrove/connector-imap.",
+};
+
 export default tseslint.config(
   {
     ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "spike/**"],
@@ -65,8 +70,24 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: [{ name: "mongodb", message: "Use the functions of @inboxrove/db." }] },
+        {
+          paths: [{ name: "mongodb", message: "Use the functions of @inboxrove/db." }],
+          patterns: [GUARDED_IMAP_ONLY],
+        },
       ],
+    },
+  },
+  {
+    // Each IMAP command must go through the read-only guard. See ADR 0002.
+    files: ["**/*.ts", "**/*.mjs"],
+    ignores: [
+      "packages/connector-imap/src/guarded-client.ts",
+      "packages/connector-imap/spike/**",
+      // This block has its own import rule, and a second rule would replace it.
+      "apps/*/src/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [GUARDED_IMAP_ONLY] }],
     },
   },
 );
