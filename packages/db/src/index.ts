@@ -17,6 +17,14 @@ export {
   type AccountCredential,
 } from "./credential-rotation.js";
 export { connectDatabase, type DatabaseConnection, type Db } from "./connection.js";
+export {
+  LEASE_MS,
+  claimDueAccount,
+  leaseFilter,
+  releaseLease,
+  renewLease,
+  type AccountLease,
+} from "./lease.js";
 export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";

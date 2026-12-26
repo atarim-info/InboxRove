@@ -46,6 +46,8 @@ export default tseslint.config(
       // The login must find the owner first. Only after that is the owner known.
       "packages/db/src/owner.ts",
       "packages/db/src/session.ts",
+      // The worker looks for due accounts of all owners. Each later step uses the owner of the lease.
+      "packages/db/src/lease.ts",
       // The maintenance commands work on the whole database.
       "packages/db/src/backup.ts",
       "packages/db/src/credential-rotation.ts",

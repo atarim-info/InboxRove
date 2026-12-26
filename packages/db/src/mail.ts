@@ -13,6 +13,8 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly ack_sequence: Long;
   readonly next_due_at?: Date | null;
   readonly last_success_at?: Date | null;
+  readonly lease_id?: string | null;
+  readonly lease_expires_at?: Date | null;
 }
 
 export interface MailMessageDoc extends OwnedDoc {
