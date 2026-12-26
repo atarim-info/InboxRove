@@ -66,6 +66,24 @@ importers:
         specifier: 5.12.10
         version: 5.12.10
 
+  apps/live-check:
+    dependencies:
+      '@inboxrove/api':
+        specifier: workspace:*
+        version: link:../api
+      '@inboxrove/connector-imap':
+        specifier: workspace:*
+        version: link:../../packages/connector-imap
+      '@inboxrove/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@inboxrove/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@inboxrove/worker':
+        specifier: workspace:*
+        version: link:../worker
+
   apps/web:
     dependencies:
       '@inboxrove/api-types':

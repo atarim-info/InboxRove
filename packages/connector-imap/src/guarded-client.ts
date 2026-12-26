@@ -13,6 +13,8 @@ export interface ReadOnlyImapOptions {
   readonly security?: "tls" | "plaintext-for-tests";
   /** The time limit for the connection, for the greeting and for a silent server. */
   readonly timeoutMs?: number;
+  /** Gets the trace text of each command, without secrets. */
+  readonly onCommand?: (line: string) => void;
 }
 
 /** The part of ImapFlow that InboxRove uses. The guard checks each command of these calls. */
@@ -26,6 +28,7 @@ export type ReadOnlyImapClient = Pick<
   | "mailbox"
   | "noop"
   | "search"
+  | "status"
   | "usable"
 > & {
   /** Opens INBOX with EXAMINE. */
@@ -57,6 +60,7 @@ class GuardedImapFlow extends ImapFlow {
   private readonly policy = new CommandPolicy();
   private readonly destinations: DestinationPolicy;
   private readonly targetHost: string;
+  private readonly onCommand: ((line: string) => void) | undefined;
 
   constructor(options: ReadOnlyImapOptions) {
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -82,6 +86,7 @@ class GuardedImapFlow extends ImapFlow {
     });
     this.destinations = options.destinations;
     this.targetHost = options.host;
+    this.onCommand = options.onCommand;
     // Without a listener, a connection error stops the Node.js process. The active call and
     // each later call also reject, so the caller gets the error there.
     this.on("error", () => undefined);
@@ -103,6 +108,7 @@ class GuardedImapFlow extends ImapFlow {
       throw error;
     }
     this.trace.push(line);
+    this.onCommand?.(line);
     await Reflect.apply(librarySend as (data: OutgoingCommand) => Promise<void>, this, [data]);
   }
 

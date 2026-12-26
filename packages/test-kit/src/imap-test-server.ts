@@ -175,6 +175,14 @@ export class ImapTestServer {
           ...(this.options.condstore ? [`* OK [HIGHESTMODSEQ ${this.modseq}] ok`] : []),
           `${tag} OK [READ-ONLY] done\r\n`,
         ].join("\r\n");
+      case "STATUS": {
+        if (!args.startsWith("INBOX ")) return `${tag} NO No such folder\r\n`;
+        const unseen = [...this.messages.values()].filter(({ unread }) => unread).length;
+        return (
+          `* STATUS INBOX (MESSAGES ${this.messages.size} UNSEEN ${unseen} ` +
+          `UIDNEXT ${this.uidNext} UIDVALIDITY ${this.uidValidity})\r\n${done}`
+        );
+      }
       case "NOOP":
         return `* ${this.messages.size} EXISTS\r\n${done}`;
       case "UID SEARCH": {
@@ -215,7 +223,9 @@ export class ImapTestServer {
     return ordered
       .filter((uid) =>
         range.split(",").some((part) => {
-          const [first = 0, last = first] = part.split(":").map(Number);
+          const [first = 0, last = first] = part
+            .split(":")
+            .map((value) => (value === "*" ? Infinity : Number(value)));
           return uid >= first && uid <= last;
         }),
       )
