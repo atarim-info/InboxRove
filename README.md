@@ -96,6 +96,14 @@ To use the real API instead of the mock server:
 2. Start the API with `pnpm start:api`.
 3. Set the environment variable `API_URL` to `http://127.0.0.1:3000`, then run `pnpm dev`.
 
+### Browser tests
+
+`pnpm test:e2e` runs the web app in Chromium with Playwright, a program that controls a browser. Each test starts the real API and the real worker with an empty database.
+
+1. Run `pnpm build`, `pnpm dev:up` and `pnpm dev:seed`.
+2. One time only: run `pnpm exec playwright install chromium`.
+3. Run `pnpm test:e2e`.
+
 ## License
 
 Copyright 2026 InboxRove contributors.

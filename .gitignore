@@ -23,3 +23,6 @@ spike/imap-probe/report-*.json
 # Python
 __pycache__/
 *.py[kc]
+
+# Playwright output
+test-results/

@@ -4,3 +4,4 @@ coverage/
 pnpm-lock.yaml
 spike/
 AGENTS.md
+test-results/

@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./presets": {
+      "types": "./src/presets.ts",
+      "default": "./dist/presets.js"
     }
   },
   "scripts": {

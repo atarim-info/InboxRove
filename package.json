@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:faults": "vitest run --config vitest.faults.config.ts",
-    "test:e2e": "echo \"No e2e tests configured yet (added in T6)\"",
+    "test:e2e": "playwright test --config apps/web/playwright.config.ts",
     "license:check": "node scripts/check-licenses.mjs",
     "dev:up": "docker compose -f infra/compose.dev.yaml up -d --wait",
     "dev:down": "docker compose -f infra/compose.dev.yaml down -v",
@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
     "prettier": "3.10.1",

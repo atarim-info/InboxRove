@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+import type { Account, HealthCode } from "@inboxrove/api-types";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describeAccount } from "../src/accounts/account-state.js";
+import { App } from "../src/App.js";
+
+const FUTURE = new Date(Date.now() + 300_000).toISOString();
+const account: Account = {
+  id: "account-1",
+  label: "Work",
+  connectorKind: "imap",
+  lifecycleState: "active",
+  generation: 4,
+  health: { status: "healthy", code: null, isStale: false },
+  lastSuccessAt: "2026-12-26T10:00:00.000Z",
+  nextDueAt: FUTURE,
+  coverage: { days: 30, maxMessages: 1000, isTruncated: false },
+  capabilities: { hasSnippet: true, hasExternalUrl: false },
+};
+
+let accounts: Account[];
+let calls: { readonly call: string; readonly body: unknown }[];
+let answer: ((call: string) => Response | undefined) | undefined;
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const refuse = (status: number, code: string) =>
+  json(status, { code, message: "Safe text", retryable: false, requestId: "request-1" });
+
+const fakeFetch: typeof fetch = async (input, init) => {
+  const call = `${init?.method ?? "GET"} ${String(input)}`;
+  const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+  if (call.startsWith("GET")) {
+    return call === "GET /api/accounts"
+      ? json(200, { accounts })
+      : json(200, { ownerId: "o", expiresAt: FUTURE, csrfToken: "token" });
+  }
+  calls.push({ call, body });
+  const special = answer?.(call);
+  if (special) return special;
+  if (call.startsWith("DELETE")) {
+    accounts = [];
+    return new Response(null, { status: 204 });
+  }
+  if (call.endsWith("/refresh")) return json(202, { status: "scheduled" });
+  return json(200, account);
+};
+
+const open = (path = "/accounts") =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App fetch={fakeFetch} />
+    </MemoryRouter>,
+  );
+const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+
+beforeEach(() => {
+  accounts = [account];
+  calls = [];
+  answer = undefined;
+});
+afterEach(cleanup);
+
+describe("describeAccount", () => {
+  const CODES: Record<HealthCode, true> = {
+    auth_failed: true,
+    tls_failed: true,
+    dns_failed: true,
+    timeout: true,
+    rate_limited: true,
+    unavailable: true,
+    unsupported: true,
+  };
+
+  it.each(Object.keys(CODES) as HealthCode[])("explains the health code %s", (code) => {
+    const health = { status: "failed", code, isStale: true } as const;
+    expect(describeAccount({ ...account, health }).help).toMatch(/\.$/);
+  });
+
+  it("tells that the data is old when the worker does not run", () => {
+    const health = { status: "healthy", code: null, isStale: true } as const;
+    const state = describeAccount({ ...account, health });
+    expect(state).toMatchObject({ text: "Old data", tone: "warning" });
+    expect(state.help).toContain("worker");
+  });
+});
+
+describe("Accounts page", () => {
+  it("shows the state, the times and the limits of an account", async () => {
+    accounts = [{ ...account, coverage: { ...account.coverage, isTruncated: true } }];
+    open();
+    const card = within(await screen.findByRole("listitem", { name: "Work" }));
+    expect(card.getByText("OK")).toBeDefined();
+    expect(
+      card.getByText(/last 30 days, up to 1,000 messages\. This Inbox has more/),
+    ).toBeDefined();
+  });
+
+  it("pauses an active account and resumes a paused one", async () => {
+    open();
+    await screen.findByRole("button", { name: "Pause" });
+    accounts = [{ ...account, lifecycleState: "paused", generation: 5, nextDueAt: null }];
+    await click("Pause");
+    await click("Resume");
+    expect(calls).toEqual([
+      { call: "PATCH /api/accounts/account-1", body: { generation: 4, paused: true } },
+      { call: "PATCH /api/accounts/account-1", body: { generation: 5, paused: false } },
+    ]);
+  });
+
+  it("asks for a check and shows that it runs", async () => {
+    open();
+    await screen.findByRole("button", { name: "Check now" });
+    accounts = [{ ...account, nextDueAt: "2026-12-26T10:00:00.000Z" }];
+    await click("Check now");
+    expect(await screen.findByRole("button", { name: "Checking…" })).toBeDefined();
+    expect(calls[0]?.call).toBe("POST /api/accounts/account-1/refresh");
+  });
+
+  it("disconnects only after a second question", async () => {
+    open();
+    await click("Disconnect");
+    expect(screen.getByText(/mailbox at the provider does not change/)).toBeDefined();
+    await click("Keep the account");
+    expect(calls).toEqual([]);
+
+    await click("Disconnect");
+    await click("Yes, disconnect");
+    expect(await screen.findByText("There are no accounts yet.")).toBeDefined();
+    expect(calls.map(({ call }) => call)).toEqual(["DELETE /api/accounts/account-1"]);
+  });
+
+  it("explains a refused change", async () => {
+    answer = () => refuse(409, "stale_generation");
+    open();
+    await click("Pause");
+    expect((await screen.findByRole("alert")).textContent).toContain("changed in the meantime");
+  });
+});
+
+describe("Add account page", () => {
+  const fill = async (label: string, value: string) =>
+    userEvent.type(await screen.findByLabelText(label), value);
+
+  it("shows the steps for an app password and sends the server of the provider", async () => {
+    open("/accounts/new");
+    await userEvent.selectOptions(await screen.findByLabelText("Provider"), "mail.com");
+    expect(screen.getByText(/Turn on two-factor authentication/)).toBeDefined();
+    await fill("Mail address or user name", "alice@example.test");
+    await fill("App password", "fake-password");
+    await click("Add the account");
+
+    expect(await screen.findByRole("heading", { name: "Accounts" })).toBeDefined();
+    expect(calls).toEqual([
+      {
+        call: "POST /api/accounts",
+        body: {
+          connectorKind: "imap",
+          label: "alice@example.test",
+          host: "imap.mail.com",
+          port: 993,
+          username: "alice@example.test",
+          password: "fake-password",
+        },
+      },
+    ]);
+  });
+
+  it("explains that the operator must permit another mail server, and keeps the values", async () => {
+    answer = () => refuse(400, "host_not_allowed");
+    open("/accounts/new");
+    await userEvent.selectOptions(await screen.findByLabelText("Provider"), "Other mail server");
+    await fill("IMAP server", "mail.example.test");
+    await fill("Mail address or user name", "alice");
+    await fill("App password", "fake-password");
+    await fill("Name in InboxRove (optional)", "Home");
+    await click("Add the account");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("IMAP_ALLOWED_HOSTS");
+    expect(calls[0]?.body).toMatchObject({ host: "mail.example.test", port: 993, label: "Home" });
+    await waitFor(() =>
+      expect((screen.getByLabelText("IMAP server") as HTMLInputElement).value).toBe(
+        "mail.example.test",
+      ),
+    );
+  });
+});

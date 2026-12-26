@@ -1,6 +1,8 @@
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { errorText } from "./api/error-text.js";
 import { Button, CenteredPage, ErrorNote } from "./components/controls.js";
+import { AccountsPage } from "./pages/AccountsPage.js";
+import { AddAccountPage } from "./pages/AddAccountPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { MonitorPage } from "./pages/MonitorPage.js";
 import { useSession } from "./session/use-session.js";
@@ -41,6 +43,8 @@ export function App({ fetch: fetchFunction }: { readonly fetch: typeof fetch }) 
     <Routes>
       <Route path="/login" element={<Navigate to={from} replace />} />
       <Route path="/" element={<MonitorPage api={api} signOut={signOut} />} />
+      <Route path="/accounts" element={<AccountsPage api={api} signOut={signOut} />} />
+      <Route path="/accounts/new" element={<AddAccountPage api={api} signOut={signOut} />} />
       <Route
         path="*"
         element={

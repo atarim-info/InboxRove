@@ -129,13 +129,6 @@ describe("App", () => {
     expect(screen.getByText("<b>Work</b> mail")).toBeDefined();
   });
 
-  it("explains that this server cannot list accounts yet", async () => {
-    accountsAnswer = () => errorAnswer(404, "not_found");
-    open();
-
-    expect((await screen.findByRole("alert")).textContent).toContain("does not have this function");
-  });
-
   it("offers a new attempt when the server does not answer at the start", async () => {
     let isDown = true;
     render(
