@@ -27,7 +27,8 @@ An app password is a long random password that works for one app only. InboxRove
 ## mail.com
 
 - **Server:** `imap.mail.com`. Source: [mail.com, IMAP server data](https://support.mail.com/pop-imap/imap/server.html), checked 2026-12-26.
-- **Premium only:** IMAP is for mail.com Premium customers. Source: [mail.com, POP3 and IMAP](https://support.mail.com/pop-imap/toggle.html), checked 2026-12-26.
+- **Premium:** mail.com says that IMAP is for Premium customers only. An account that already works with IMAP in another mail program is fine. Source: [mail.com, POP3 and IMAP](https://support.mail.com/pop-imap/toggle.html), checked 2026-12-26.
+- **Port 143:** mail.com also has port 143 with STARTTLS (the connection starts open and then changes to TLS). InboxRove does not use it. You can keep it in another mail program.
 - **Off by default:** turn IMAP on in the mail.com settings, under "POP3 & IMAP". mail.com turns it off again when nobody uses it for a long time. Source: the same page.
 - **Connection limit:** not known.
 - **App password:** needs two-factor authentication. Source: [mail.com, application-specific passwords](https://support.mail.com/security/2fa/application-specific-passwords.html), checked 2026-12-26.

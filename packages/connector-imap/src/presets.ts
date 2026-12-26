@@ -119,7 +119,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
       "Copy the password. mail.com shows it only once.",
     ],
     quirks: [
-      "IMAP is for mail.com Premium customers only.",
+      "mail.com says that IMAP is for Premium customers only. An account that already works with IMAP in another mail program is fine.",
       "IMAP is off by default. mail.com also turns it off when nobody uses it for a long time.",
     ],
     evidence: {
