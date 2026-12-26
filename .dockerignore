@@ -1,0 +1,17 @@
+# Only the source code goes into the images. Secrets and local data must never be in one.
+**
+!apps
+!packages
+!scripts
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!infra/pilot/Caddyfile
+**/node_modules
+**/dist
+**/test
+**/test-results
+**/.env
+**/.env.*
+packages/connector-imap/spike

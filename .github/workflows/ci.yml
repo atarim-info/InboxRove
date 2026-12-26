@@ -140,6 +140,19 @@ jobs:
         if: always()
         run: pnpm dev:down
 
+  pilot:
+    name: Pilot installation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Install, restart, back up and restore the pilot
+        run: node scripts/pilot-smoke.mjs
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

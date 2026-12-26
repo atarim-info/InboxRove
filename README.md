@@ -104,6 +104,12 @@ To use the real API instead of the mock server:
 2. One time only: run `pnpm exec playwright install chromium`.
 3. Run `pnpm test:e2e`.
 
+## Install
+
+To use InboxRove on your computer, follow the [pilot runbook](docs/runbook/pilot.md). You need only Docker and Git.
+
+`pnpm test:pilot` does the steps of this runbook in a separate Docker project. It removes the project at the end.
+
 ## License
 
 Copyright 2026 InboxRove contributors.

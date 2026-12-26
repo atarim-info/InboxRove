@@ -19,6 +19,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:faults": "vitest run --config vitest.faults.config.ts",
     "test:e2e": "playwright test --config apps/web/playwright.config.ts",
+    "test:pilot": "node scripts/pilot-smoke.mjs",
     "license:check": "node scripts/check-licenses.mjs",
     "dev:up": "docker compose -f infra/compose.dev.yaml up -d --wait",
     "dev:down": "docker compose -f infra/compose.dev.yaml down -v",

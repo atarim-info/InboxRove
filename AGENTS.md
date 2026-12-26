@@ -22,8 +22,10 @@ Use Node.js from `.nvmrc` and `pnpm` from `packageManager` in `package.json`. In
 | Integration tests                      | `pnpm test:integration`          |
 | Fault tests of the sync only           | `pnpm test:faults`               |
 | Browser tests of the web app           | `pnpm test:e2e`                  |
+| Install test of the pilot              | `pnpm test:pilot`                |
 | Create the owner, or change password   | `pnpm owner:provision`           |
 | Create or change the credential key    | `pnpm vault:rotate`              |
+| Check a real mailbox (owner only)      | `pnpm verify:live`               |
 | Start the API                          | `pnpm start:api`                 |
 | Start the worker                       | `pnpm start:worker`              |
 | Back up the database                   | `pnpm ops:backup`                |
