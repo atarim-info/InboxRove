@@ -88,3 +88,11 @@ export async function releaseLease(db: Db, lease: AccountLease, nextDueAt: Date)
     ],
   );
 }
+
+/** Finds the accounts of all owners whose disconnect did not end. */
+export async function findDeletingAccounts(
+  db: Db,
+): Promise<{ readonly ownerId: string; readonly accountId: string }[]> {
+  const found = await accounts(db).find({ lifecycle_state: "deleting" }).toArray();
+  return found.map(({ owner_id, id }) => ({ ownerId: owner_id, accountId: id }));
+}

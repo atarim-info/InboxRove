@@ -26,6 +26,13 @@ export {
   renewLease,
   type AccountLease,
 } from "./lease.js";
+export {
+  disconnectAccount,
+  finishDisconnects,
+  pauseAccount,
+  resumeAccount,
+  type LifecycleResult,
+} from "./lifecycle.js";
 export { LeaseLostError, fenceAccount } from "./fence.js";
 export {
   MAX_STAGE_PAGES,

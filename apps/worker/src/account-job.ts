@@ -26,17 +26,24 @@ export function createAccountJob(options: AccountJobOptions): AccountJob {
       await syncAccount({ connection, connector, clock }, lease, signal);
       return undefined;
     } catch (error) {
-      // The account belongs to another worker now, or the worker stops. This is no failure.
-      if (signal.aborted || error instanceof LeaseLostError || error instanceof ScanReplacedError) {
-        return undefined;
-      }
+      if (signal.aborted || isLost(error)) return undefined;
       onFailure(lease, error);
       const now = clock.now();
-      const count = await recordSyncFailure(connection.db, lease, toHealthCode(error), now);
-      const retryAfterMs = error instanceof ConnectorError ? error.retryAfterMs : undefined;
-      return { nextDueAt: new Date(now.getTime() + retryDelayMs(count, retryAfterMs, random)) };
+      try {
+        const count = await recordSyncFailure(connection.db, lease, toHealthCode(error), now);
+        const retryAfterMs = error instanceof ConnectorError ? error.retryAfterMs : undefined;
+        return { nextDueAt: new Date(now.getTime() + retryDelayMs(count, retryAfterMs, random)) };
+      } catch (recordError) {
+        if (isLost(recordError)) return undefined;
+        throw recordError;
+      }
     }
   };
+}
+
+/** The owner changed the account, or another worker has it now. This is no failure. */
+function isLost(error: unknown): boolean {
+  return error instanceof LeaseLostError || error instanceof ScanReplacedError;
 }
 
 function toHealthCode(error: unknown): HealthCode {
