@@ -37,7 +37,10 @@ export interface WorkerOptions {
   readonly concurrency: number;
   readonly pollIntervalMs: number;
   /** Which mail servers the worker may use. Tests can also change the security and the time limit. */
-  readonly imap: Pick<ImapConnectorOptions, "destinations" | "security" | "timeoutMs">;
+  readonly imap: Pick<
+    ImapConnectorOptions,
+    "destinations" | "security" | "timeoutMs" | "onCommand"
+  >;
   /** Without this value, the worker sends no alerts. */
   readonly alerts?: AlertOptions | undefined;
 }

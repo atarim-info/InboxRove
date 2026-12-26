@@ -20,6 +20,9 @@ spike/**/.env
 spike/imap-probe/report-*.txt
 spike/imap-probe/report-*.json
 
+# Reports of pnpm verify:live
+/live-check-reports/
+
 # Python
 __pycache__/
 *.py[kc]
