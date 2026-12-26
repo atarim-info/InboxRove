@@ -42,7 +42,7 @@ const ConfigSchema = z
       .optional(),
     MONGO_URI: z.string().trim().min(1),
     MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
-    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(6),
+    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(7),
     VAULT_KEY_FILE: z.string().trim().min(1),
     SESSION_SECRET: z.string().trim().min(32),
     ACK_TOKEN_SECRET: z.string().trim().min(32),

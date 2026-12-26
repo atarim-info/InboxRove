@@ -119,8 +119,15 @@ const toScan = (doc: ScanDoc): SyncScan => ({
 });
 
 /** Returns null if the account never had a scan. A scan of an old generation is not returned. */
-export async function readCheckpoint(db: Db, lease: AccountLease): Promise<SyncCheckpoint | null> {
-  const doc = await checkpoints(db, lease).findOne({ account_id: lease.accountId });
+export async function readCheckpoint(
+  db: Db,
+  lease: AccountLease,
+  session?: ClientSession,
+): Promise<SyncCheckpoint | null> {
+  const doc = await checkpoints(db, lease).findOne(
+    { account_id: lease.accountId },
+    { ...(session && { session }) },
+  );
   if (!doc) return null;
   return {
     cursor: doc.cursor,
@@ -235,16 +242,29 @@ export async function readStagedPages(
   return pages.map(({ upserts, removals }) => ({ upserts, removals }));
 }
 
-/** Removes the pages and the scan. The caller must fence the account in the same transaction. */
-export async function clearStage(
+/**
+ * Makes the end of the scan the committed cursor, and removes the staging data. The caller must
+ * fence the account and publish the pages in the same transaction.
+ */
+export async function commitCursor(
   db: Db,
   session: ClientSession,
   lease: AccountLease,
+  { mode, sourceEpoch }: SyncScan,
+  cursor: string,
 ): Promise<void> {
   await stages(db, lease).deleteMany({ account_id: lease.accountId }, { session });
   await checkpoints(db, lease).updateOne(
     { account_id: lease.accountId },
-    { $set: { scan: null } },
+    {
+      $set: {
+        generation: lease.generation,
+        mode,
+        source_epoch: sourceEpoch,
+        cursor,
+        scan: null,
+      },
+    },
     { session },
   );
 }

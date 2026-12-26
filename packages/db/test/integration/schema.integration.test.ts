@@ -58,10 +58,10 @@ describe("Database schema bootstrap integration", () => {
     });
 
     const first = await migrateDatabase(db);
-    expect(first).toEqual({ version: 6, applied: true });
+    expect(first).toEqual({ version: 7, applied: true });
 
     const second = await migrateDatabase(db);
-    expect(second).toEqual({ version: 6, applied: false });
+    expect(second).toEqual({ version: 7, applied: false });
 
     const verified = await verifyStartup(
       { readSchemaVersion: () => readSchemaVersion(db) },
@@ -73,7 +73,7 @@ describe("Database schema bootstrap integration", () => {
         ACK_TOKEN_SECRET: "a".repeat(32),
       },
     );
-    expect(verified.schemaVersion).toBe(6);
+    expect(verified.schemaVersion).toBe(7);
   });
 
   it("enforces unique (account_id, source_epoch, source_key) and Int64 round trips", async () => {

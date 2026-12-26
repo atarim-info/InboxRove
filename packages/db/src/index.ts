@@ -30,7 +30,7 @@ export {
   MAX_STAGE_PAGES,
   ScanReplacedError,
   StageFullError,
-  clearStage,
+  commitCursor,
   readCheckpoint,
   readStagedPages,
   stagePage,
@@ -42,6 +42,13 @@ export {
   type SyncScan,
 } from "./stage.js";
 export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
+export {
+  MESSAGE_LIMIT,
+  WINDOW_DAYS,
+  countNewMessages,
+  publishScan,
+  type Publication,
+} from "./publish.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";
 export { ownerCollection, type OwnedDoc, type OwnerCollection } from "./owner-collection.js";

@@ -119,4 +119,9 @@ describe("Owner scoping of the repository layer", () => {
     expect((await ledger("b").deleteMany({})).deletedCount).toBe(0);
     expect((await ledger("a").deleteMany({})).deletedCount).toBe(1);
   });
+
+  it("returns 64-bit numbers as Long", async () => {
+    const account = await findAccount(connection.db, "a", "account-a");
+    expect(account?.sync_sequence).toEqual(Long.ZERO);
+  });
 });
