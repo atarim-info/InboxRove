@@ -5,6 +5,7 @@ import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { connectorName, describeAccount, isCheckDue } from "./account-state.js";
+import { NewPasswordForm, type NewPassword } from "./NewPasswordForm.js";
 import { StateDot } from "./StateDot.js";
 
 export function AccountCard({
@@ -21,6 +22,7 @@ export function AccountCard({
   const [error, setError] = useState<unknown>(null);
   const [isSending, setIsSending] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const titleId = useId();
   const isChecking = isCheckDue(account);
 
@@ -30,6 +32,7 @@ export function AccountCard({
     try {
       await send();
       setIsAsking(false);
+      setIsEditing(false);
     } catch (err) {
       setError(err);
     } finally {
@@ -40,6 +43,9 @@ export function AccountCard({
   };
   const setPaused = (paused: boolean) =>
     run(() => api.request("updateAccount", { params: { id }, body: { generation, paused } }));
+
+  const saveNewPassword = (values: NewPassword) =>
+    run(() => api.request("reconnectAccount", { params: { id }, body: { generation, ...values } }));
 
   return (
     <li
@@ -87,6 +93,13 @@ export function AccountCard({
             </Button>
           </div>
         </div>
+      ) : isEditing ? (
+        <NewPasswordForm
+          canChangeUsername={lastSuccessAt === null}
+          isSending={isSending}
+          onSave={(values) => void saveNewPassword(values)}
+          onCancel={() => setIsEditing(false)}
+        />
       ) : (
         <div className="flex flex-wrap gap-2">
           {lifecycleState === "active" && (
@@ -107,6 +120,9 @@ export function AccountCard({
               Resume
             </Button>
           )}
+          <Button disabled={isSending} onClick={() => setIsEditing(true)}>
+            New password
+          </Button>
           <Button disabled={isSending} onClick={() => setIsAsking(true)}>
             Disconnect
           </Button>

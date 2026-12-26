@@ -9,6 +9,7 @@ import {
   COLLECTIONS,
   claimDueAccount,
   connectDatabase,
+  findAccount,
   findCredential,
   migrateDatabase,
   provisionLocalOwner,
@@ -182,6 +183,84 @@ describe("Account routes", () => {
     });
   });
 
+  describe("a new password", () => {
+    const NEW_SECRET = "fake-app-password-8462";
+    const refuseSignIn = async () => {
+      const lease = await claimDueAccount(connection.db, new Date());
+      if (!lease) throw new Error("No account was due");
+      await recordSyncFailure(connection.db, lease, "auth_failed", new Date());
+    };
+    const storedPassword = async (accountId: string) => {
+      const credential = await findCredential(connection.db, ownerId, accountId);
+      if (!credential) throw new Error("The password is missing");
+      return decryptSecret(keys, credential, { ownerId, accountId });
+    };
+    const reconnect = (id: string, body: object) =>
+      call("POST", `/api/accounts/${id}/reconnect`, { password: NEW_SECRET, ...body });
+    const change = (id: string, fields: object) =>
+      connection.db.collection(COLLECTIONS.mailAccount).updateOne({ id }, { $set: fields });
+
+    it("starts an account again after a refused sign-in", async () => {
+      const { id } = await add();
+      await refuseSignIn();
+      const response = await reconnect(id, { generation: 1, username: "full@example.test" });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toMatchObject({
+        id,
+        lifecycleState: "active",
+        generation: 2,
+        health: { status: "syncing", code: null },
+      });
+      expect(await storedPassword(id)).toBe(NEW_SECRET);
+      expect(await claimDueAccount(connection.db, new Date())).toMatchObject({ accountId: id });
+      expect(await findAccount(connection.db, ownerId, id)).toMatchObject({
+        imap_config: { host: ALLOWED_HOST, port: 993, username: "full@example.test" },
+        failure_count: 0,
+      });
+    });
+
+    it("keeps the user name when the request has none", async () => {
+      const { id } = await add();
+      expect((await reconnect(id, { generation: 1 })).statusCode).toBe(200);
+      expect(await findAccount(connection.db, ownerId, id)).toMatchObject({
+        imap_config: { username: USERNAME },
+      });
+    });
+
+    it("refuses another user name when the account already has mail", async () => {
+      const { id } = await add();
+      await change(id, { last_success_at: new Date() });
+      const other = await reconnect(id, { generation: 1, username: "other@example.test" });
+      expect(other.statusCode).toBe(400);
+      expect(other.json()).toMatchObject({ code: "invalid_request" });
+      expect(await storedPassword(id)).toBe(SECRET);
+      const same = await reconnect(id, { generation: 1, username: USERNAME });
+      expect(same.statusCode).toBe(200);
+    });
+
+    it("respects the time that the provider asked to wait", async () => {
+      const { id } = await add();
+      const later = new Date(Date.now() + 600_000);
+      await change(id, { health_code: "rate_limited", next_due_at: later });
+      expect((await reconnect(id, { generation: 1 })).json()).toMatchObject({
+        health: { code: "rate_limited" },
+        nextDueAt: later.toISOString(),
+      });
+    });
+
+    it("refuses an old generation, an unknown account and a request without a password", async () => {
+      const { id } = await add();
+      const old = await reconnect(id, { generation: 2 });
+      expect(old.statusCode).toBe(409);
+      expect((await reconnect(randomUUID(), { generation: 1 })).statusCode).toBe(404);
+      expect((await reconnect(id, { generation: 1, password: undefined })).statusCode).toBe(400);
+      expect((await reconnect(id, { generation: 1, password: "a\r\nb" })).statusCode).toBe(400);
+      await change(id, { lifecycle_state: "deleting" });
+      expect((await reconnect(id, { generation: 1 })).statusCode).toBe(404);
+      expect(await storedPassword(id)).toBe(SECRET);
+    });
+  });
+
   it("deletes an account completely, and accepts the same request again", async () => {
     const { id } = await add();
     const other = await add({ label: "Other" });
@@ -203,6 +282,7 @@ describe("Account routes", () => {
     const text = outputs.join("\n");
     expect(text).toContain("Account added");
     expect(text).not.toContain(SECRET);
+    expect(text).not.toContain("fake-app-password-8462");
     expect(text).not.toContain(USERNAME);
   });
 });
