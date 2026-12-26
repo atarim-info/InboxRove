@@ -13,25 +13,37 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 
 ## Settings
 
-| Variable                    | Required | Default                                            | Description                                                                                                      |
-| --------------------------- | -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `APP_ROLE`                  | No       | `api`                                              | Process role: `api` or `worker`.                                                                                 |
-| `NODE_ENV`                  | No       | `development`                                      | `development`, `test`, or `production`.                                                                          |
-| `LOG_LEVEL`                 | No       | `info`                                             | `debug`, `info`, `warn`, or `error`.                                                                             |
-| `HOST`                      | No       | `127.0.0.1`                                        | API bind address.                                                                                                |
-| `PORT`                      | No       | `3000`                                             | API listen port (`1..65535`).                                                                                    |
-| `ALLOWED_ORIGINS`           | No       | `localhost` and `127.0.0.1` on `PORT`, with `http` | Web origins that may change data, with commas between them. Example: `https://mail.example.test`.                |
-| `MONGO_URI`                 | Yes      | —                                                  | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                                               |
-| `MONGO_DB_NAME`             | No       | `inboxrove`                                        | MongoDB database name.                                                                                           |
-| `EXPECTED_SCHEMA_VERSION`   | No       | `4`                                                | Expected migrated schema version.                                                                                |
-| `VAULT_KEY_FILE`            | Yes      | —                                                  | Path to the credential key file. Create it with `pnpm vault:rotate`. See the [key runbook](runbook/keys.md).     |
-| `SESSION_SECRET`            | Yes      | —                                                  | Key for the stored session hashes, min 32 chars. A new value ends all sessions (supports `SESSION_SECRET_FILE`). |
-| `ACK_TOKEN_SECRET`          | Yes      | —                                                  | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`).                  |
-| `POLL_INTERVAL_SECONDS`     | No       | `300`                                              | Worker polling interval in seconds (`>= 60`).                                                                    |
-| `WORKER_CONCURRENCY`        | No       | `4`                                                | Max concurrent account sync jobs (`1..16`).                                                                      |
-| `NTFY_URL`                  | No       | —                                                  | Optional `ntfy` server base URL.                                                                                 |
-| `NTFY_TOPIC`                | No       | —                                                  | Optional `ntfy` topic name.                                                                                      |
-| `NTFY_TOKEN`                | No       | —                                                  | Optional `ntfy` bearer token (supports `NTFY_TOKEN_FILE`).                                                       |
-| `GMAIL_OAUTH_CLIENT_ID`     | No       | —                                                  | Optional Google OAuth client ID.                                                                                 |
-| `GMAIL_OAUTH_CLIENT_SECRET` | No       | —                                                  | Optional Google OAuth client secret (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                                 |
-| `GMAIL_OAUTH_REDIRECT_URI`  | No       | —                                                  | Optional Google OAuth callback URL.                                                                              |
+| Variable                        | Required | Default                                            | Description                                                                                                      |
+| ------------------------------- | -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `APP_ROLE`                      | No       | `api`                                              | Process role: `api` or `worker`.                                                                                 |
+| `NODE_ENV`                      | No       | `development`                                      | `development`, `test`, or `production`.                                                                          |
+| `LOG_LEVEL`                     | No       | `info`                                             | `debug`, `info`, `warn`, or `error`.                                                                             |
+| `HOST`                          | No       | `127.0.0.1`                                        | API bind address.                                                                                                |
+| `PORT`                          | No       | `3000`                                             | API listen port (`1..65535`).                                                                                    |
+| `ALLOWED_ORIGINS`               | No       | `localhost` and `127.0.0.1` on `PORT`, with `http` | Web origins that may change data, with commas between them. Example: `https://mail.example.test`.                |
+| `MONGO_URI`                     | Yes      | —                                                  | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                                               |
+| `MONGO_DB_NAME`                 | No       | `inboxrove`                                        | MongoDB database name.                                                                                           |
+| `EXPECTED_SCHEMA_VERSION`       | No       | `4`                                                | Expected migrated schema version.                                                                                |
+| `VAULT_KEY_FILE`                | Yes      | —                                                  | Path to the credential key file. Create it with `pnpm vault:rotate`. See the [key runbook](runbook/keys.md).     |
+| `SESSION_SECRET`                | Yes      | —                                                  | Key for the stored session hashes, min 32 chars. A new value ends all sessions (supports `SESSION_SECRET_FILE`). |
+| `ACK_TOKEN_SECRET`              | Yes      | —                                                  | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`).                  |
+| `POLL_INTERVAL_SECONDS`         | No       | `300`                                              | Worker polling interval in seconds (`>= 60`).                                                                    |
+| `IMAP_ALLOWED_HOSTS`            | No       | —                                                  | Mail servers in addition to Gmail, AOL and mail.com, with commas between them. No ports.                         |
+| `IMAP_ALLOWED_PRIVATE_NETWORKS` | No       | —                                                  | Private networks that may have a mail server, for example `192.168.5.0/24`.                                      |
+| `WORKER_CONCURRENCY`            | No       | `4`                                                | Max concurrent account sync jobs (`1..16`).                                                                      |
+| `NTFY_URL`                      | No       | —                                                  | Optional `ntfy` server base URL.                                                                                 |
+| `NTFY_TOPIC`                    | No       | —                                                  | Optional `ntfy` topic name.                                                                                      |
+| `NTFY_TOKEN`                    | No       | —                                                  | Optional `ntfy` bearer token (supports `NTFY_TOKEN_FILE`).                                                       |
+| `GMAIL_OAUTH_CLIENT_ID`         | No       | —                                                  | Optional Google OAuth client ID.                                                                                 |
+| `GMAIL_OAUTH_CLIENT_SECRET`     | No       | —                                                  | Optional Google OAuth client secret (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                                 |
+| `GMAIL_OAUTH_REDIRECT_URI`      | No       | —                                                  | Optional Google OAuth callback URL.                                                                              |
+
+## Permitted mail servers
+
+InboxRove connects only to the servers of the [presets](providers.md) and to the hosts in `IMAP_ALLOWED_HOSTS`. A name is not enough: InboxRove also checks each address of the name, and it connects only to a checked address.
+
+- **Always blocked:** this computer (`127.0.0.0/8`, `::1`), link-local addresses (`169.254.0.0/16`, `fe80::/10`), the metadata addresses of cloud servers, and all other addresses that are not public.
+- **Blocked by default:** private networks. If your mail server is in one, add its host to `IMAP_ALLOWED_HOSTS` and its network to `IMAP_ALLOWED_PRIVATE_NETWORKS`. The network must be inside `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` or `fc00::/7`.
+- **Certificate:** always checked. A self-signed certificate is refused.
+
+The worker uses these settings when the mail sync is ready.

@@ -14,3 +14,8 @@ export {
   type PresetTopic,
   type ProviderPreset,
 } from "./presets.js";
+export {
+  DestinationError,
+  DestinationPolicy,
+  type DestinationPolicyOptions,
+} from "./destination-policy.js";

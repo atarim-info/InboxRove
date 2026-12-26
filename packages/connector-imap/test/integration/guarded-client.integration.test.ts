@@ -1,7 +1,7 @@
 import process from "node:process";
 import { describe, expect, it } from "vitest";
 import { DEV_SEED_ACCOUNTS, runReadOnlyImapSmoke } from "../../../test-kit/src/index.js";
-import { createReadOnlyImapClient } from "../../src/index.js";
+import { DestinationPolicy, createReadOnlyImapClient } from "../../src/index.js";
 
 const host = process.env.GREENMAIL_HOST ?? "127.0.0.1";
 const port = Number(process.env.GREENMAIL_IMAP_PORT ?? "3143");
@@ -11,7 +11,15 @@ describe("Read-only IMAP client with the test mail server", () => {
     const account = DEV_SEED_ACCOUNTS[1];
     if (!account) throw new Error("The test kit has no second seed account");
     const login = { host, port, user: account.imapUser, password: account.password };
-    const client = createReadOnlyImapClient({ ...login, security: "plaintext-for-tests" });
+    const destinations = new DestinationPolicy({
+      allowedHosts: [host],
+      allowLoopbackForTests: true,
+    });
+    const client = createReadOnlyImapClient({
+      ...login,
+      security: "plaintext-for-tests",
+      destinations,
+    });
 
     await client.connect();
     let count = 0;

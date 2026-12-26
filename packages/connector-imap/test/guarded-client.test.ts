@@ -2,9 +2,17 @@ import { once } from "node:events";
 import net from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as publicApi from "../src/index.js";
-import { ForbiddenCommandError, createReadOnlyImapClient } from "../src/index.js";
+import {
+  DestinationPolicy,
+  ForbiddenCommandError,
+  createReadOnlyImapClient,
+} from "../src/index.js";
 
 const PASSWORD = "fake-guard-password";
+const destinations = new DestinationPolicy({
+  allowedHosts: ["127.0.0.1"],
+  allowLoopbackForTests: true,
+});
 const cleanups: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
@@ -56,6 +64,7 @@ function clientFor(port: number, security: "tls" | "plaintext-for-tests" = "plai
     password: PASSWORD,
     security,
     timeoutMs: 1_000,
+    destinations,
   });
 }
 
@@ -173,6 +182,7 @@ describe("createReadOnlyImapClient", () => {
       user: "alice",
       password: PASSWORD,
       timeoutMs: 500,
+      destinations,
     });
     await expect(client.connect()).rejects.toThrow();
     expect(lines.join("\n")).not.toContain("LOGIN");
@@ -181,6 +191,8 @@ describe("createReadOnlyImapClient", () => {
   it("exports no raw client", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "ConnectionLimiter",
+      "DestinationError",
+      "DestinationPolicy",
       "ForbiddenCommandError",
       "PROVIDER_PRESETS",
       "WORKSPACE_PACKAGE",

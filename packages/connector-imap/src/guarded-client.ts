@@ -1,11 +1,14 @@
 import { ImapFlow } from "imapflow";
 import { CommandPolicy } from "./command-policy.js";
+import type { DestinationPolicy } from "./destination-policy.js";
 
 export interface ReadOnlyImapOptions {
   readonly host: string;
   readonly port: number;
   readonly user: string;
   readonly password: string;
+  /** Decides if the client may connect to `host`. */
+  readonly destinations: DestinationPolicy;
   /** Use "plaintext-for-tests" only for the local test server. The default is "tls". */
   readonly security?: "tls" | "plaintext-for-tests";
   /** The time limit for the connection, for the greeting and for a silent server. */
@@ -44,6 +47,8 @@ class GuardedImapFlow extends ImapFlow {
   readonly trace: string[] = [];
   readonly refusals: Error[] = [];
   private readonly policy = new CommandPolicy();
+  private readonly destinations: DestinationPolicy;
+  private readonly targetHost: string;
 
   constructor(options: ReadOnlyImapOptions) {
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -53,6 +58,8 @@ class GuardedImapFlow extends ImapFlow {
       secure: options.security !== "plaintext-for-tests",
       doSTARTTLS: false,
       auth: { user: options.user, pass: options.password },
+      // ImapFlow gives these to net.connect() and tls.connect().
+      tls: { lookup: options.destinations.lookup, rejectUnauthorized: true },
       // An empty value removes the field, so the server does not get the operating system.
       clientInfo: { name: "InboxRove", version: "", vendor: "", "support-url": "", os: "" },
       // The library logger writes the user name.
@@ -65,13 +72,21 @@ class GuardedImapFlow extends ImapFlow {
       greetingTimeout: timeoutMs,
       socketTimeout: timeoutMs,
     });
+    this.destinations = options.destinations;
+    this.targetHost = options.host;
     // Without a listener, a connection error stops the Node.js process. The active call and
     // each later call also reject, so the caller gets the error there.
     this.on("error", () => undefined);
   }
 
+  override async connect(): Promise<void> {
+    this.destinations.checkHost(this.targetHost);
+    await super.connect();
+  }
+
   /** ImapFlow sends each tagged command through this method. An error here stops the command. */
   async send(data: OutgoingCommand): Promise<void> {
+    this.checkConnectedAddress();
     let line: string;
     try {
       line = this.policy.check(data.command, data.attributes);
@@ -91,6 +106,19 @@ class GuardedImapFlow extends ImapFlow {
     // With OBJECTID, ImapFlow adds EMAILID to each fetch. That item is not permitted.
     this.capabilities.delete("OBJECTID");
     return await this.mailboxOpen("INBOX", { readOnly: true });
+  }
+
+  /** `lookup` checked the address already. This stops if a library version does not use it. */
+  private checkConnectedAddress(): void {
+    const socket: unknown = Reflect.get(this, "socket");
+    const address: unknown = socket ? Reflect.get(socket, "remoteAddress") : undefined;
+    if (typeof address !== "string") return;
+    try {
+      this.destinations.checkAddress(address);
+    } catch (error) {
+      this.close();
+      throw error;
+    }
   }
 
   private refuse(command: string, error: Error): void {
