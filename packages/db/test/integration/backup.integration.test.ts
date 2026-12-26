@@ -87,6 +87,8 @@ async function seedAccountData(db: Db, accountId: string): Promise<void> {
     generation: new Int32(1),
     scan_id: "scan-1",
     page_index: new Int32(0),
+    upserts: [],
+    removals: [],
   });
 }
 
