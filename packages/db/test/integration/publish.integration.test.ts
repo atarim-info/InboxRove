@@ -10,7 +10,9 @@ import {
   claimDueAccount,
   countNewMessages,
   migrateDatabase,
+  findArrivals,
   publishScan,
+  recordSyncFailure,
   readCheckpoint,
   stagePage,
   startScan,
@@ -320,5 +322,35 @@ describe("Publication", () => {
     await baseline(["1"]);
     await publish({ upserts: [row("2")] });
     expect(await countNewMessages(db, "other", "account")).toBe(0);
+  });
+
+  it("records the arrivals for the freshness report", async () => {
+    const find = () => findArrivals(db, ago(DAY_MS), at(60));
+    const arrival = { receivedAt: ago(MINUTE_MS), source: "unknown", problem: null };
+    await baseline(["1"]);
+    expect(await find()).toEqual([]);
+
+    await publish(
+      {
+        upserts: [
+          row("1"),
+          row("2"),
+          row("3", { dateIsFallback: true }),
+          row("4", { receivedAt: ago(2 * DAY_MS) }),
+        ],
+      },
+      at(30),
+    );
+    expect(await find()).toEqual([{ ...arrival, firstSeenAt: at(30) }]);
+
+    // The next pass finds a message after a failed check. The older message leaves the Inbox.
+    await recordSyncFailure(db, lease, "rate_limited", NOW);
+    await publish({ upserts: [row("5")], removals: ["2"] }, at(40));
+    await publish({ upserts: [row("6")] }, at(50));
+    expect(await find()).toEqual([
+      { ...arrival, firstSeenAt: at(30) },
+      { ...arrival, firstSeenAt: at(40), problem: "rate_limited" },
+      { ...arrival, firstSeenAt: at(50) },
+    ]);
   });
 });

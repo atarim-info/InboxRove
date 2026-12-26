@@ -52,6 +52,8 @@ export default tseslint.config(
       "packages/db/src/heartbeat.ts",
       // One alert covers the accounts of all owners. It has only a number.
       "packages/db/src/stopped-alert.ts",
+      // The report covers the accounts of all owners. It has only numbers and mail servers.
+      "packages/db/src/freshness.ts",
       // The maintenance commands work on the whole database.
       "packages/db/src/backup.ts",
       "packages/db/src/credential-rotation.ts",
