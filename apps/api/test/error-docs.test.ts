@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { loadApiOperations } from "../../../packages/test-kit/src/index.js";
 import { API_ERRORS } from "../src/index.js";
 
 describe("docs/api/errors.md", () => {
@@ -13,5 +14,15 @@ describe("docs/api/errors.md", () => {
         .map(([code, { status, retryable }]) => [code, status, retryable])
         .sort(),
     );
+  });
+});
+
+describe("docs/api/openapi.yaml", () => {
+  it("permits exactly the error codes of the server", () => {
+    const [operation] = loadApiOperations();
+    const problems = (code: string) =>
+      operation?.checkResponse(500, { code, message: "x", retryable: false, requestId: "1" });
+    for (const code of Object.keys(API_ERRORS)) expect(problems(code), code).toEqual([]);
+    expect(problems("unknown_code")).not.toEqual([]);
   });
 });

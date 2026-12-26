@@ -58,6 +58,22 @@ pnpm dev:down
 
 Seeded dev test accounts (`alice@example.test` and `bob@example.test`) use fake credentials only for local testing.
 
+## API description
+
+[docs/api/openapi.yaml](docs/api/openapi.yaml) describes the API. After you change it, make the TypeScript types in `packages/api-types` again:
+
+```bash
+pnpm api:types
+```
+
+For web development without a database, start a mock server. It answers with the examples from the description, also for planned routes:
+
+```bash
+pnpm api:mock
+```
+
+It listens on `http://127.0.0.1:3100`. Set `API_MOCK_PORT` to use another port.
+
 ## License
 
 Copyright 2026 InboxRove contributors.

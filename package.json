@@ -23,6 +23,8 @@
     "dev:down": "docker compose -f infra/compose.dev.yaml down -v",
     "dev:seed": "pnpm --filter @inboxrove/test-kit build && node scripts/dev-seed.mjs",
     "db:migrate": "pnpm --filter @inboxrove/db build && node scripts/db-migrate.mjs",
+    "api:types": "node scripts/api-types.mjs",
+    "api:mock": "pnpm --filter @inboxrove/test-kit build && node scripts/api-mock.mjs",
     "owner:provision": "pnpm --filter @inboxrove/api... build && node scripts/owner-provision.mjs",
     "start:api": "pnpm --filter @inboxrove/api... build && node --env-file-if-exists=apps/api/.env apps/api/dist/server.js",
     "vault:rotate": "pnpm --filter @inboxrove/db --filter @inboxrove/vault build && node scripts/vault-rotate.mjs",
@@ -37,6 +39,7 @@
     "prettier": "3.10.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

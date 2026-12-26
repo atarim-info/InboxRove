@@ -12,3 +12,5 @@ export {
   type ImapSmokeSummary,
 } from "./imap-smoke-client.js";
 export { seedDevMailboxes, type DevSeedOptions, type DevSeedResult } from "./smtp-seeder.js";
+export { loadApiOperations, type ApiOperation } from "./api-contract.js";
+export { MOCK_WRONG_PASSWORD, startMockApi } from "./mock-api.js";
