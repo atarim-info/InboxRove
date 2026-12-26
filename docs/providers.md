@@ -18,11 +18,19 @@ An app password is a long random password that works for one app only. InboxRove
 - **Download limit:** 2,500 MB each day with IMAP. Above that, Gmail can block the account for up to 24 hours. Source: [Google Workspace](https://knowledge.workspace.google.com/admin/gmail/gmail-bandwidth-limits?hl=en), checked 2026-12-25.
 - **Session:** ends after about 24 hours. Source: [Google, IMAP](https://developers.google.com/gmail/imap/?hl=en), checked 2026-12-26.
 
+**With the Google sign-in.** A Gmail account can also use the Gmail API and the sign-in page of Google (OAuth2), without an app password. First register InboxRove at Google: see [Sign in with Google](runbook/google-sign-in.md).
+
+- **Permission:** only `gmail.metadata`. It can read headers and labels, and it cannot change mail.
+- **Differences:** Google does not permit a search with this permission. So InboxRove lists the newest 1,000 messages of the Inbox, and then reads only the changes. If there are more messages than that, a message that you delete does not bring an older one into the list.
+- **Snippet:** the short text comes from Google. Not verified with a real account.
+
 ## AOL
 
 - **Server:** `imap.aol.com`. Not verified. The [AOL help page](https://help.aol.com/articles/download-your-email-from-aol-mail-with-imap) has the values, but its text was not readable on 2026-12-26.
 - **Connection limit:** not known.
 - **App password:** create it on the security page of your AOL account. Not verified.
+
+- **Google-like sign-in (OAuth2):** not possible now. Yahoo gives this access only to programs that it approved. Source: [Yahoo, developer access](https://senders.yahooinc.com/developer/developer-access), checked 2026-12-26.
 
 ## mail.com
 

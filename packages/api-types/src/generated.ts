@@ -15,6 +15,7 @@ export type ErrorBody = {
 export type ErrorCode =
   | "invalid_request"
   | "host_not_allowed"
+  | "google_not_configured"
   | "unauthenticated"
   | "invalid_credentials"
   | "csrf_rejected"
@@ -139,6 +140,11 @@ export interface Operations {
   };
   /** Starts the OAuth sign-in at the mail provider. */
   authorizeAccount: { params: { id: string }; response: { authorizationUrl: string } };
+  /** Google sends the browser here after the sign-in. A client must not call it. */
+  finishAuthorization: {
+    query: { state?: string; code?: string; error?: string };
+    response: undefined;
+  };
   /** Asks for a sync now. Repeated requests give one sync. */
   refreshAccount: {
     params: { id: string };
@@ -186,6 +192,7 @@ export const OPERATIONS = {
   disconnectAccount: { method: "DELETE", path: "/api/accounts/{id}" },
   reconnectAccount: { method: "POST", path: "/api/accounts/{id}/reconnect" },
   authorizeAccount: { method: "POST", path: "/api/accounts/{id}/authorize" },
+  finishAuthorization: { method: "GET", path: "/api/accounts/oauth/gmail/callback" },
   refreshAccount: { method: "POST", path: "/api/accounts/{id}/refresh" },
   acknowledgeAccount: { method: "POST", path: "/api/accounts/{id}/acknowledgements" },
   listMessages: { method: "GET", path: "/api/messages" },

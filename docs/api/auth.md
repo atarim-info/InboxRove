@@ -33,6 +33,8 @@ CSRF (cross-site request forgery) is an attack in which another site uses the ow
 
 A script or `curl` must send both headers itself.
 
+One `GET` changes data: `/api/accounts/oauth/gmail/callback`. The browser comes from Google and cannot send these headers. The signed `state` value takes their place. It is valid for one owner, one account, one sign-in and 10 minutes.
+
 ## Errors
 
 [errors.md](errors.md) gives the form of an error and all codes. This table explains the codes for the login and the session.

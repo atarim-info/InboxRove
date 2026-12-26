@@ -26,6 +26,16 @@ const HEALTH_HELP: Record<HealthCode, string> = {
     "InboxRove cannot use this mail server. The server does not have a function that InboxRove needs.",
 };
 
+/** These texts are different for an account with the Google sign-in. */
+const GOOGLE_HELP: Partial<Record<HealthCode, string>> = {
+  auth_failed:
+    'Google does not accept the sign-in any more. Select "Sign in with Google". Leave the permission for the mail headers on.',
+  unsupported:
+    "Google refused the request. Check that the Gmail API is on, that the client ID and the client secret are correct, and that your administrator permits InboxRove.",
+};
+
+const SIGN_IN_HELP = 'Select "Sign in with Google" to start this account.';
+
 const STALE_HELP =
   "The last complete check is more than 15 minutes ago, so new mail can be missing. Check that the InboxRove worker runs.";
 
@@ -36,10 +46,14 @@ export function isCheckDue({ lifecycleState, nextDueAt }: Account, now = Date.no
 
 export function describeAccount(account: Account): AccountState {
   const { lifecycleState, health } = account;
-  const help = health.code && HEALTH_HELP[health.code];
+  const isGoogle = account.connectorKind === "gmail";
+  const help = health.code && ((isGoogle && GOOGLE_HELP[health.code]) || HEALTH_HELP[health.code]);
   if (lifecycleState === "paused") return { text: "Paused", tone: "muted", help: null };
   if (lifecycleState === "deleting") return { text: "Disconnecting", tone: "muted", help: null };
   if (lifecycleState === "reauthorization_required") {
+    if (isGoogle && !health.code) {
+      return { text: "Sign-in needed", tone: "warning", help: SIGN_IN_HELP };
+    }
     return { text: "Sign-in refused", tone: "error", help: help ?? HEALTH_HELP.auth_failed };
   }
   if (health.status === "failed") return { text: "Not working", tone: "error", help };

@@ -25,6 +25,12 @@ function createAlerts(config: AppConfig): AlertOptions | undefined {
   };
 }
 
+/** The configuration check makes sure that both values are there, or none. */
+function googleClient(config: AppConfig) {
+  const { GMAIL_OAUTH_CLIENT_ID: clientId, GMAIL_OAUTH_CLIENT_SECRET: clientSecret } = config;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 const settings = loadConfig();
 const logger = createWorkerLogger(settings.LOG_LEVEL);
 const connection = await connectDatabase(settings.MONGO_URI, settings.MONGO_DB_NAME);
@@ -43,6 +49,7 @@ try {
     logger,
     concurrency: config.WORKER_CONCURRENCY,
     pollIntervalMs: config.POLL_INTERVAL_SECONDS * 1_000,
+    gmail: googleClient(config),
     imap: {
       destinations: new DestinationPolicy({
         allowedHosts: config.IMAP_ALLOWED_HOSTS,

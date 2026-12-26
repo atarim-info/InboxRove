@@ -10,6 +10,11 @@ export const API_ERRORS = {
     message: "InboxRove may not connect to this mail server. See the setting IMAP_ALLOWED_HOSTS.",
     retryable: false,
   },
+  google_not_configured: {
+    status: 400,
+    message: "InboxRove is not registered at Google. See the setting GMAIL_OAUTH_CLIENT_ID.",
+    retryable: false,
+  },
   unauthenticated: { status: 401, message: "Sign in to continue.", retryable: false },
   invalid_credentials: { status: 401, message: "The password is not correct.", retryable: false },
   csrf_rejected: {

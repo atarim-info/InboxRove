@@ -1,12 +1,14 @@
 import { PROVIDER_PRESETS } from "@inboxrove/connector-imap/presets";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import { openGoogleSignIn } from "../accounts/google-sign-in.js";
 import type { ApiClient } from "../api/client.js";
 import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote, TextField } from "../components/controls.js";
 import { Shell } from "../components/Shell.js";
 
 const OTHER = "other";
+const GOOGLE = "google";
 const DEFAULT_PORT = "993";
 
 export function AddAccountPage({
@@ -27,11 +29,28 @@ export function AddAccountPage({
   const [isSending, setIsSending] = useState(false);
   const preset = PROVIDER_PRESETS.find(({ id }) => id === providerId);
 
+  const isGoogle = providerId === GOOGLE;
+
+  const addGoogleAccount = async () => {
+    const body = { connectorKind: "gmail", label: label.trim() } as const;
+    const { id } = await api.request("createAccount", { body });
+    try {
+      await openGoogleSignIn(api, id);
+    } catch {
+      // The account exists now, and its card has a button for the next attempt.
+      await navigate("/accounts?signin=failed");
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setIsSending(true);
     setError(null);
     try {
+      if (isGoogle) {
+        await addGoogleAccount();
+        return;
+      }
       await api.request("createAccount", {
         body: {
           connectorKind: "imap",
@@ -67,6 +86,7 @@ export function AddAccountPage({
                   {name}
                 </option>
               ))}
+              <option value={GOOGLE}>Gmail: sign in with Google</option>
               <option value={OTHER}>Other mail server</option>
             </select>
           </label>
@@ -95,6 +115,12 @@ export function AddAccountPage({
                 </details>
               )}
             </section>
+          ) : isGoogle ? (
+            <p className="rounded border border-border bg-sidebar p-3 text-sm">
+              Google asks you to sign in and to permit InboxRove to see the headers of your mail.
+              InboxRove does not see your Google password. This also works for a Google Workspace
+              account, if its administrator permits it.
+            </p>
           ) : (
             <>
               <TextField
@@ -117,29 +143,34 @@ export function AddAccountPage({
               />
             </>
           )}
+          {!isGoogle && (
+            <>
+              <TextField
+                label="Mail address or user name"
+                name="username"
+                autoComplete="off"
+                required
+                maxLength={320}
+                value={username}
+                onValue={setUsername}
+              />
+              <TextField
+                label="App password"
+                name="password"
+                type="password"
+                // The browser must not offer the InboxRove password here.
+                autoComplete="new-password"
+                required
+                maxLength={1_024}
+                value={password}
+                onValue={setPassword}
+              />
+            </>
+          )}
           <TextField
-            label="Mail address or user name"
-            name="username"
-            autoComplete="off"
-            required
-            maxLength={320}
-            value={username}
-            onValue={setUsername}
-          />
-          <TextField
-            label="App password"
-            name="password"
-            type="password"
-            // The browser must not offer the InboxRove password here.
-            autoComplete="new-password"
-            required
-            maxLength={1_024}
-            value={password}
-            onValue={setPassword}
-          />
-          <TextField
-            label="Name in InboxRove (optional)"
+            label={isGoogle ? "Name in InboxRove" : "Name in InboxRove (optional)"}
             name="label"
+            required={isGoogle}
             autoComplete="off"
             maxLength={100}
             value={label}
@@ -151,7 +182,7 @@ export function AddAccountPage({
           {error !== null && <ErrorNote>{errorText(error)}</ErrorNote>}
           <div className="flex items-center gap-3">
             <Button type="submit" isPrimary disabled={isSending}>
-              Add the account
+              {isGoogle ? "Continue to Google" : "Add the account"}
             </Button>
             <Link to="/accounts" className="text-sm text-primary underline">
               Cancel

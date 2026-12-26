@@ -8,7 +8,10 @@ import { COLLECTIONS } from "./schema.js";
 import { withDbTransaction } from "./transaction.js";
 
 export interface NewSignIn {
+  /** Must be the same as in the account. */
+  readonly connectorKind: MailAccountDoc["connector_kind"];
   readonly credential: StoredCredential;
+  /** Only for an IMAP account. */
   readonly username?: string | undefined;
 }
 
@@ -21,26 +24,26 @@ const accounts = (db: Db, ownerId: string) =>
   ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId);
 
 /**
- * Stores a new password and starts the account again at the last published position. The new
- * generation stops a running job that still uses the old password.
+ * Stores a new password or a new sign-in code of Google, and starts the account again at the last published position. The new
+ * generation stops a running job that still uses the old credential.
  */
-export function reconnectImapAccount(
+export function reconnectAccount(
   { client, db }: Pick<DatabaseConnection, "client" | "db">,
   ownerId: string,
   accountId: string,
   generation: number,
-  { credential, username }: NewSignIn,
+  { connectorKind, credential, username }: NewSignIn,
   now: Date,
 ): Promise<ReconnectResult> {
   return withDbTransaction(client, async (session) => {
     const account = await accounts(db, ownerId).findOne({ id: accountId }, { session });
-    const config = account?.imap_config;
-    if (!account || !config || account.lifecycle_state === "deleting") {
+    if (account?.connector_kind !== connectorKind || account.lifecycle_state === "deleting") {
       return { status: "not_found" };
     }
     if (account.generation !== generation) return { status: "stale_generation" };
-    const newName = username ?? config.username;
-    if (newName !== config.username && account.last_success_at) {
+    const config = account.imap_config;
+    const isNewName = username !== undefined && username !== config?.username;
+    if (isNewName && account.last_success_at) {
       return { status: "username_locked" };
     }
     // The provider asked InboxRove to come back later. A new password does not change this.
@@ -49,7 +52,7 @@ export function reconnectImapAccount(
       { id: accountId, generation },
       {
         $set: {
-          imap_config: { ...config, username: newName },
+          ...(config && isNewName && { imap_config: { ...config, username } }),
           lifecycle_state: "active",
           resumed_at: now,
           lease_id: null,

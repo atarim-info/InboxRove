@@ -1,5 +1,6 @@
 import type { AppLogger } from "@inboxrove/core";
 import { ConnectorError, type MailConnector } from "@inboxrove/connector-contract";
+import { GmailConnector, type GmailConnectorOptions } from "@inboxrove/connector-gmail";
 import {
   ConnectionLimiter,
   ImapConnector,
@@ -13,11 +14,12 @@ import {
   findCredential,
   recordHeartbeat,
   releaseLease,
+  renewCredential,
   renewLease,
   type AccountLease,
   type DatabaseConnection,
 } from "@inboxrove/db";
-import { decryptSecret, type Keyring } from "@inboxrove/vault";
+import { decryptSecret, encryptSecret, type Keyring } from "@inboxrove/vault";
 import type { Notifier } from "@inboxrove/notify";
 import { createAccountJob } from "./account-job.js";
 import { systemClock } from "./clock.js";
@@ -41,6 +43,9 @@ export interface WorkerOptions {
     ImapConnectorOptions,
     "destinations" | "security" | "timeoutMs" | "onCommand"
   >;
+  /** The registration of InboxRove at Google. Without it, Gmail API accounts do not work. */
+  readonly gmail?:
+    Pick<GmailConnectorOptions, "clientId" | "clientSecret" | "fetch" | "timeoutMs"> | undefined;
   /** Without this value, the worker sends no alerts. */
   readonly alerts?: AlertOptions | undefined;
 }
@@ -131,14 +136,32 @@ async function keepHeartbeat(
 }
 
 async function createConnector(
-  { connection: { db }, readKeys, imap }: WorkerOptions,
+  { connection, readKeys, imap, gmail }: WorkerOptions,
   limiter: ConnectionLimiter,
-  { ownerId, accountId }: AccountLease,
+  lease: AccountLease,
 ): Promise<MailConnector> {
+  const { db } = connection;
+  const { ownerId, accountId } = lease;
   const account = await findAccount(db, ownerId, accountId);
   const credential = await findCredential(db, ownerId, accountId);
   // Without a password, only the owner can solve the problem, as after a refused sign-in.
-  if (!account?.imap_config || !credential) throw new ConnectorError("auth_failed");
+  if (!account || !credential) throw new ConnectorError("auth_failed");
+  const secret = decryptSecret(readKeys(), credential, { ownerId, accountId });
+  if (account.connector_kind === "gmail") {
+    if (!gmail) throw new ConnectorError("unsupported");
+    return new GmailConnector({
+      ...gmail,
+      secret,
+      saveSecret: (value) =>
+        renewCredential(
+          connection,
+          lease,
+          encryptSecret(readKeys(), value, { ownerId, accountId }),
+          systemClock.now(),
+        ),
+    });
+  }
+  if (!account.imap_config) throw new ConnectorError("auth_failed");
   const { host, port, username } = account.imap_config;
   const preset = PROVIDER_PRESETS.find((item) => item.host === host);
   return new ImapConnector({
@@ -147,7 +170,7 @@ async function createConnector(
     host,
     port,
     user: username,
-    password: decryptSecret(readKeys(), credential, { ownerId, accountId }),
+    password: secret,
     maxConnections: preset?.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
     limiter,
   });

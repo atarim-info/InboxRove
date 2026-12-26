@@ -22,8 +22,10 @@ try {
   } catch (err) {
     logger.error({ err }, "Cannot complete a disconnect. Check the file DELETION_LEDGER_FILE");
   }
+  const { GMAIL_OAUTH_CLIENT_ID: clientId, GMAIL_OAUTH_REDIRECT_URI: redirectUri } = config;
   const app = await buildApp({
     connection,
+    gmail: clientId && redirectUri ? { clientId, redirectUri } : undefined,
     readKeys: () => readKeyring(config.VAULT_KEY_FILE),
     destinations: new DestinationPolicy({
       allowedHosts: config.IMAP_ALLOWED_HOSTS,

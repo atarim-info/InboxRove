@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { registerAccounts } from "./accounts.js";
 import { registerAuth } from "./auth/plugin.js";
 import { registerErrors, sendError } from "./errors.js";
+import { registerGoogleSignIn } from "./google-sign-in.js";
 import { registerMessages } from "./messages.js";
 import { registerOperations } from "./operations.js";
 
@@ -21,6 +22,8 @@ export interface AppOptions {
   /** Reads the keys again for each use, so that a key change needs no restart. */
   readonly readKeys: () => Keyring;
   readonly destinations: Pick<DestinationPolicy, "checkHost">;
+  /** The registration of InboxRove at Google. Without it, the Google sign-in is off. */
+  readonly gmail?: { readonly clientId: string; readonly redirectUri: string } | undefined;
   readonly deletionLedgerPath: string;
   readonly sessionSecret: string;
   /** Signs the publication tokens and the page cursors. */
@@ -61,6 +64,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   registerAccounts(app, { ...options, now });
+  registerGoogleSignIn(app, { ...options, now });
   registerMessages(app, options);
   registerOperations(app, { connection, now });
   return app;

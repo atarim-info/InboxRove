@@ -34,7 +34,8 @@ const PUBLIC_ROUTES = new Set([
   "POST /api/auth/login",
 ]);
 
-// These methods must not change data. All other methods need the CSRF checks.
+// These methods must not change data. All other methods need the CSRF checks. One GET is an
+// exception, and it has its own check: see google-sign-in.ts.
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export interface AuthOptions {

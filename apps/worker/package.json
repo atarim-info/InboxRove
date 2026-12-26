@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@inboxrove/connector-contract": "workspace:*",
+    "@inboxrove/connector-gmail": "workspace:*",
     "@inboxrove/connector-imap": "workspace:*",
     "@inboxrove/core": "workspace:*",
     "@inboxrove/db": "workspace:*",

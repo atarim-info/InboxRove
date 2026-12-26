@@ -1,22 +1,26 @@
 import { randomBytes } from "node:crypto";
 import process from "node:process";
 import { createLogger } from "@inboxrove/core";
+import { createAuthorizationUrl, signInCodeSecret } from "@inboxrove/connector-gmail";
 import {
   COLLECTIONS,
   connectDatabase,
+  createGmailAccount,
   createImapAccount,
   findAccount,
+  findCredential,
   listMessages,
   migrateDatabase,
   readHeartbeat,
+  reconnectAccount,
   requestRefresh,
   type DatabaseConnection,
 } from "@inboxrove/db";
 import type { Alert } from "@inboxrove/notify";
-import { encryptSecret } from "@inboxrove/vault";
+import { decryptSecret, encryptSecret } from "@inboxrove/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DestinationPolicy } from "../../../../packages/connector-imap/src/index.js";
-import { ImapTestServer } from "../../../../packages/test-kit/src/index.js";
+import { FakeGoogle, ImapTestServer } from "../../../../packages/test-kit/src/index.js";
 import { startWorker, type AlertOptions, type RunningWorker } from "../../src/worker.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
@@ -37,6 +41,7 @@ describe("Worker process", () => {
   let server: ImapTestServer;
   let worker: RunningWorker | undefined;
   let logs: string[];
+  let google: FakeGoogle;
 
   const start = (alerts?: AlertOptions) => {
     worker = startWorker({
@@ -46,6 +51,7 @@ describe("Worker process", () => {
       logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
       concurrency: 2,
       pollIntervalMs: 3_600_000,
+      gmail: google,
       imap: {
         security: "plaintext-for-tests",
         timeoutMs: 5_000,
@@ -79,6 +85,7 @@ describe("Worker process", () => {
   });
   beforeEach(async () => {
     logs = [];
+    google = new FakeGoogle();
     server = await ImapTestServer.start({ user: USER, password: PASSWORD });
     for (const name of Object.values(COLLECTIONS)) {
       if (name !== COLLECTIONS.systemMeta) await connection.db.collection(name).deleteMany({});
@@ -123,6 +130,47 @@ describe("Worker process", () => {
     const text = logs.join("\n");
     expect(text).toContain("Sync failed");
     for (const secret of [PASSWORD, "wrong-password", USER]) expect(text).not.toContain(secret);
+  });
+
+  it("gets a token with the sign-in code of Google, and reads the mail", async () => {
+    const id = "gmail";
+    const context = { ownerId: OWNER, accountId: id };
+    const redirectUri = "http://localhost:3000/api/accounts/oauth/gmail/callback";
+    const verifier = "fake-verifier";
+    const signInUrl = (value: string) => {
+      const request = { clientId: google.clientId, redirectUri, state: "s", verifier: value };
+      return createAuthorizationUrl(request);
+    };
+    const signIn = async (generation: number, code: string) => {
+      const secret = signInCodeSecret({ code, verifier, redirectUri });
+      const credential = encryptSecret(KEYS, secret, context);
+      const values = { connectorKind: "gmail", credential } as const;
+      await reconnectAccount(connection, OWNER, id, generation, values, new Date());
+    };
+    google.deliver([mail("From Gmail")]);
+    await createGmailAccount(connection.db, OWNER, { id, label: id }, new Date());
+    await signIn(1, "wrong-code");
+    start();
+    await waitFor(async () =>
+      expect(await findAccount(connection.db, OWNER, id)).toMatchObject({
+        lifecycle_state: "reauthorization_required",
+        health_code: "auth_failed",
+      }),
+    );
+
+    await signIn(2, google.approve(signInUrl(verifier)).code);
+    await waitFor(async () => expect(await subjects()).toEqual(["From Gmail"]));
+    const credential = await findCredential(connection.db, OWNER, id);
+    if (!credential) throw new Error("The token is missing");
+    expect(JSON.parse(decryptSecret(KEYS, credential, context))).toEqual({
+      refreshToken: google.refreshToken,
+    });
+    google.deliver([mail("Next")]);
+    await waitFor(async () =>
+      expect(await requestRefresh(connection.db, OWNER, id, new Date())).toBe("scheduled"),
+    );
+    await waitFor(async () => expect(await subjects()).toHaveLength(2));
+    expect(logs.join("\n")).not.toContain(google.refreshToken);
   });
 
   it("sends one alert for new mail, and none for the first check", async () => {

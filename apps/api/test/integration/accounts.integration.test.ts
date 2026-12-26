@@ -132,7 +132,7 @@ describe("Account routes", () => {
     ["a wrong port", { port: 70_000 }],
     ["a line break in the user name", { username: "a\r\nb" }],
     ["a line break in the password", { password: "a\r\nb" }],
-    ["the Gmail connector", { connectorKind: "gmail" }],
+    ["an unknown connector", { connectorKind: "pop3" }],
   ])("refuses %s", async (_name, fields) => {
     const response = await call("POST", "/api/accounts", { ...SETUP, ...fields });
     expect(response.statusCode).toBe(400);

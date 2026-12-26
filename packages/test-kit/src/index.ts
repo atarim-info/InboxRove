@@ -20,3 +20,4 @@ export {
   type ImapTestServerOptions,
   type TestServerMail,
 } from "./imap-test-server.js";
+export { FakeGoogle, type FakeFailure, type FakeGmailMail } from "./fake-google.js";

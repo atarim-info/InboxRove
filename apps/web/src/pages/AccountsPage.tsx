@@ -1,8 +1,8 @@
 import { useCallback } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { AccountCard } from "../accounts/AccountCard.js";
 import type { ApiClient } from "../api/client.js";
-import { LINK_BUTTON_CLASS } from "../components/controls.js";
+import { ErrorNote, LINK_BUTTON_CLASS } from "../components/controls.js";
 import { Shell } from "../components/Shell.js";
 import { useCheckPoll } from "../refresh/use-check-poll.js";
 import { useVisibleRefresh } from "../refresh/use-visible-refresh.js";
@@ -20,6 +20,8 @@ export function AccountsPage({
   );
   const { data: accounts, error, refreshNow, reload } = useVisibleRefresh(load);
 
+  const [search] = useSearchParams();
+
   useCheckPoll(accounts ?? undefined, refreshNow);
 
   return (
@@ -31,6 +33,11 @@ export function AccountsPage({
             Add an account
           </Link>
         </div>
+        {search.get("signin") === "failed" && (
+          <ErrorNote>
+            The Google sign-in did not finish. Select &quot;Sign in with Google&quot; to try again.
+          </ErrorNote>
+        )}
         {!accounts && error === null && <p role="status">Loading…</p>}
         {accounts?.length === 0 && (
           <p className="text-sm text-muted-foreground">There are no accounts yet.</p>

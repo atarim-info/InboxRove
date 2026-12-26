@@ -7,6 +7,11 @@ import { ownerCollection } from "./owner-collection.js";
 import { COLLECTIONS } from "./schema.js";
 import { withDbTransaction } from "./transaction.js";
 
+export interface NewGmailAccount {
+  readonly id: string;
+  readonly label: string;
+}
+
 export interface NewImapAccount {
   readonly id: string;
   readonly label: string;
@@ -42,6 +47,30 @@ export async function createImapAccount(
     await accounts(db, ownerId).insertOne(account, { session });
     await writeCredential(db, session, ownerId, id, credential);
   });
+  return account;
+}
+
+/** Adds the account without a credential. It starts after the owner signs in at Google. */
+export async function createGmailAccount(
+  db: Db,
+  ownerId: string,
+  { id, label }: NewGmailAccount,
+  now: Date,
+): Promise<MailAccountDoc> {
+  const account: MailAccountDoc = {
+    id,
+    owner_id: ownerId,
+    connector_kind: "gmail",
+    label,
+    lifecycle_state: "reauthorization_required",
+    generation: 1,
+    fence_revision: 0,
+    sync_sequence: Long.ZERO,
+    ack_sequence: Long.ZERO,
+    created_at: now,
+    next_due_at: null,
+  };
+  await accounts(db, ownerId).insertOne(account);
   return account;
 }
 

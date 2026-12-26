@@ -39,9 +39,9 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 | `STOPPED_ALERT_QUIET_HOURS`     | No       | `6`                                                | After this alert, send no second one for the same account before this number of hours.                           |
 | `NTFY_ALLOWED_PRIVATE_NETWORKS` | No       | (empty)                                            | Private networks where the `ntfy` server may be, for example `192.168.5.0/24`.                                   |
 | `NTFY_TOKEN`                    | No       | —                                                  | Optional `ntfy` bearer token (supports `NTFY_TOKEN_FILE`).                                                       |
-| `GMAIL_OAUTH_CLIENT_ID`         | No       | —                                                  | Optional Google OAuth client ID.                                                                                 |
-| `GMAIL_OAUTH_CLIENT_SECRET`     | No       | —                                                  | Optional Google OAuth client secret (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                                 |
-| `GMAIL_OAUTH_REDIRECT_URI`      | No       | —                                                  | Optional Google OAuth callback URL.                                                                              |
+| `GMAIL_OAUTH_CLIENT_ID`         | No       | —                                                  | Client ID for the Google sign-in. See the [guide](runbook/google-sign-in.md). Set all three values, or none.     |
+| `GMAIL_OAUTH_CLIENT_SECRET`     | No       | —                                                  | Client secret for the Google sign-in (supports `GMAIL_OAUTH_CLIENT_SECRET_FILE`).                                |
+| `GMAIL_OAUTH_REDIRECT_URI`      | No       | —                                                  | Address that Google sends the browser to. It ends with `/api/accounts/oauth/gmail/callback`.                     |
 
 ## Permitted mail servers
 

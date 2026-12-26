@@ -72,7 +72,7 @@ export function loadApiOperations(): ApiOperation[] {
             return [status, { media, validate: media && compile(media) }];
           }),
         );
-        const success = [...responses].find(([status]) => status.startsWith("2"));
+        const success = [...responses].find(([status]) => /^[23]/.test(status));
         const requestMedia = operation.requestBody?.content["application/json"];
         const validateRequest = requestMedia && compile(requestMedia);
         return {

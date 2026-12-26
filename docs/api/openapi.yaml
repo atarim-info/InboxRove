@@ -279,12 +279,14 @@ paths:
     post:
       operationId: authorizeAccount
       summary: Starts the OAuth sign-in at the mail provider.
-      x-planned: true
+      description: |
+        Only for a Gmail account. After the sign-in, Google sends the browser to
+        `finishAuthorization`. An account of another type gives a 404.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
         "200":
-          description: The client must open this address.
+          description: The client must open this address in the browser. It is valid for 10 minutes.
           content:
             application/json:
               schema:
@@ -294,6 +296,22 @@ paths:
                 properties:
                   authorizationUrl: { type: string, format: uri }
               example: { authorizationUrl: "https://provider.example.test/authorize?state=example" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts/oauth/gmail/callback:
+    get:
+      operationId: finishAuthorization
+      summary: Google sends the browser here after the sign-in. A client must not call it.
+      description: |
+        It stores the sign-in code encrypted and starts the account. The worker then gets the
+        token from Google. The answer always sends the browser to the accounts page. After a
+        problem, that address has `?signin=failed`.
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302": { description: The browser must open the accounts page. }
         default: { $ref: "#/components/responses/Error" }
 
   /api/accounts/{id}/refresh:
@@ -543,6 +561,7 @@ components:
       enum:
         - invalid_request
         - host_not_allowed
+        - google_not_configured
         - unauthenticated
         - invalid_credentials
         - csrf_rejected
@@ -642,8 +661,8 @@ components:
         - type: object
           title: GmailSetup
           description: >-
-            After this request, the client must call `authorizeAccount`. The server does not
-            support it yet and answers with a 400.
+            The new account is not active. After this request, the client must call
+            `authorizeAccount`.
           additionalProperties: false
           required: [connectorKind, label]
           properties:
