@@ -40,7 +40,10 @@ const makeMessage = (id: string, fields: Partial<Message> = {}): Message => ({
 
 let accounts: Account[];
 let pages: Record<string, { messages: Message[]; nextCursor: string | null }>;
+let newMail: { accountId: string; newCount: number; publicationToken: string }[];
 let calls: string[];
+
+let acknowledgeAnswer: () => Response;
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const fakeFetch: typeof fetch = async (input, init) => {
@@ -48,12 +51,18 @@ const fakeFetch: typeof fetch = async (input, init) => {
   calls.push(call);
   if (call === "GET /api/accounts") return json(200, { accounts });
   if (call.endsWith("/refresh")) return json(202, { status: "scheduled" });
+  if (call.endsWith("/acknowledgements")) {
+    calls.push(String(init?.body));
+    return acknowledgeAnswer();
+  }
   if (call.startsWith("GET /api/messages")) {
     const query = new URL(String(input), "http://localhost").searchParams;
     const page = pages[query.get("cursor") ?? "first"];
     if (!page)
       return json(404, { code: "not_found", message: "", retryable: false, requestId: "" });
-    return json(200, { ...page, accounts: [] });
+    const accountId = query.get("accountId");
+    const inFilter = newMail.filter((item) => !accountId || item.accountId === accountId);
+    return json(200, { ...page, accounts: inFilter });
   }
   return json(200, { ownerId: "o", expiresAt: FUTURE, csrfToken: "token" });
 };
@@ -63,11 +72,18 @@ const open = () =>
       <App fetch={fakeFetch} />
     </MemoryRouter>,
   );
-const lastList = () => calls.filter((call) => call.startsWith("GET /api/messages")).at(-1);
+/** Without the request that only reads the new counts of the other accounts. */
+const lastList = () =>
+  calls.filter((call) => call.startsWith("GET /api/messages?limit=100")).at(-1);
 
 beforeEach(() => {
   accounts = [makeAccount("a", "Work"), makeAccount("b", "Home")];
   pages = { first: { messages: [makeMessage("1"), makeMessage("2")], nextCursor: null } };
+  newMail = [
+    { accountId: "a", newCount: 2, publicationToken: "token-a" },
+    { accountId: "b", newCount: 1, publicationToken: "token-b" },
+  ];
+  acknowledgeAnswer = () => json(200, { accountId: "a", newCount: 0 });
   calls = [];
 });
 afterEach(cleanup);
@@ -156,7 +172,7 @@ describe("Message list", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Home/ }));
     await expect.poll(() => lastList()).toBe("GET /api/messages?limit=100");
     pages = first ? { first } : {};
-    const all = screen.getByRole("button", { name: "All accounts" });
+    const all = screen.getByRole("button", { name: /^All accounts/ });
     expect(all.getAttribute("aria-current")).toBe("true");
   });
 
@@ -170,6 +186,47 @@ describe("Message list", () => {
     expect(width.getAttribute("aria-valuenow")).toBe("253");
     await userEvent.click(screen.getByRole("button", { name: "Hide details" }));
     expect(screen.queryByRole("region", { name: "Mail details" })).toBeNull();
+  });
+});
+
+describe("New mail", () => {
+  const bodies = () => calls.filter((call) => call.startsWith("{"));
+
+  it("shows the counts of all accounts, also with a filter for one account", async () => {
+    open();
+    expect(await screen.findByRole("button", { name: /All accounts\s*3 new/ })).toBeDefined();
+    await userEvent.click(screen.getByRole("button", { name: /^Home.*1 new/ }));
+    expect(await screen.findByRole("button", { name: /for this account/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^Work.*2 new/ })).toBeDefined();
+  });
+
+  it("acknowledges only the selected account, with the token that the page showed", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /^Home/ }));
+    const button = await screen.findByRole("button", {
+      name: "Acknowledge all new for this account",
+    });
+    expect(screen.getByText(/also messages that the list does not show/)).toBeDefined();
+    newMail = newMail.map((item) => ({ ...item, newCount: 0 }));
+    await userEvent.click(button);
+    await expect.poll(() => screen.queryByRole("button", { name: /Acknowledge/ })).toBeNull();
+    expect(bodies()).toEqual(['{"publicationToken":"token-b"}']);
+  });
+
+  it("sends one request for each account with new mail", async () => {
+    newMail = [...newMail, { accountId: "c", newCount: 0, publicationToken: "token-c" }];
+    accounts = [...accounts, makeAccount("c", "Other")];
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /for all accounts/ }));
+    await expect.poll(bodies).toHaveLength(2);
+  });
+
+  it("explains a refused acknowledgement", async () => {
+    acknowledgeAnswer = () =>
+      json(409, { code: "stale_generation", message: "", retryable: false, requestId: "" });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /for all accounts/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain("changed in the meantime");
   });
 });
 
