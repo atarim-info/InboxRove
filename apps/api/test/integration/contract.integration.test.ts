@@ -3,6 +3,7 @@ import {
   connectDatabase,
   migrateDatabase,
   provisionLocalOwner,
+  recordHeartbeat,
   type DatabaseConnection,
 } from "@inboxrove/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -31,6 +32,7 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     const message = testMessage(account);
     messageId = message.id;
     await addMail(connection, account, [message]);
+    await recordHeartbeat(connection.db, new Date());
     app = await buildApp(testOptions(connection));
   });
 
@@ -43,7 +45,9 @@ describe("API contract (docs/api/openapi.yaml)", () => {
   const expectContract = (id: string, response: Response) => {
     const operation = existing.find((item) => item.id === id);
     if (!operation) throw new Error(`The description has no existing operation ${id}`);
-    const body: unknown = response.body === "" ? undefined : response.json();
+    const isJson = String(response.headers["content-type"]).startsWith("application/json");
+    const body: unknown =
+      response.body === "" ? undefined : isJson ? response.json() : response.body;
     expect(operation.checkResponse(response.statusCode, body), id).toEqual([]);
   };
 

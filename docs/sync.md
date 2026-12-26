@@ -74,7 +74,7 @@ A disconnect has these steps:
 3. Delete the messages, the receipts, the staging data and the position.
 4. Delete the account.
 
-If a step fails, the account stays in the state `deleting`. A second disconnect continues. `finishDisconnects` does the same for all such accounts.
+If a step fails, the account stays in the state `deleting`. A second disconnect continues. The API also does this for all such accounts when it starts.
 
 ## Fault tests
 
@@ -87,6 +87,12 @@ FAULT_SEED=17 pnpm test:faults
 ```
 
 `FAULT_RUNS` changes the number of schedules.
+
+## The worker
+
+`pnpm start:worker` starts the worker. It looks for due accounts every 5 seconds, and syncs `WORKER_CONCURRENCY` accounts at the same time. It also writes a heartbeat to the database every 15 seconds.
+
+`POST /api/accounts/{id}/refresh` makes an account due now. Many requests give one pass. When the provider asked InboxRove to come back later, the request does not change the due time.
 
 ## New messages
 

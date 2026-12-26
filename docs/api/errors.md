@@ -31,6 +31,7 @@ An error never contains a stack trace, a database error or the text of a mail pr
 | `409`  | `stale_generation`    | No    | The account changed after the client loaded it. Load it again.                                                          |
 | `429`  | `rate_limited`        | Yes   | Too many requests. Wait for the number of seconds in the `Retry-After` header.                                          |
 | `500`  | `internal_error`      | No    | An error in InboxRove. Look for the `requestId` in the server log.                                                      |
+| `503`  | `worker_inactive`     | Yes   | The worker gave no sign for 60 seconds. Start it with `pnpm start:worker`.                                              |
 | `503`  | `service_unavailable` | Yes   | The API cannot reach the database. Try again later.                                                                     |
 
 ## Add an error

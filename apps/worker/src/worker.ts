@@ -1,0 +1,121 @@
+import type { AppLogger } from "@inboxrove/core";
+import { ConnectorError, type MailConnector } from "@inboxrove/connector-contract";
+import {
+  ConnectionLimiter,
+  ImapConnector,
+  PROVIDER_PRESETS,
+  type ImapConnectorOptions,
+} from "@inboxrove/connector-imap";
+import {
+  claimDueAccount,
+  findAccount,
+  findCredential,
+  recordHeartbeat,
+  releaseLease,
+  renewLease,
+  type AccountLease,
+  type DatabaseConnection,
+} from "@inboxrove/db";
+import { decryptSecret, type Keyring } from "@inboxrove/vault";
+import { createAccountJob } from "./account-job.js";
+import { systemClock } from "./clock.js";
+import { Scheduler } from "./scheduler.js";
+
+/** The API calls the worker inactive after 60 seconds without a heartbeat. */
+const HEARTBEAT_INTERVAL_MS = 15_000;
+/** For a mail server without a preset. */
+const DEFAULT_MAX_CONNECTIONS = 1;
+
+export interface WorkerOptions {
+  readonly connection: Pick<DatabaseConnection, "client" | "db">;
+  /** Reads the keys again for each pass, so that a key change needs no restart. */
+  readonly readKeys: () => Keyring;
+  readonly logger: AppLogger;
+  readonly concurrency: number;
+  readonly pollIntervalMs: number;
+  /** Which mail servers the worker may use. Tests can also change the security and the time limit. */
+  readonly imap: Pick<ImapConnectorOptions, "destinations" | "security" | "timeoutMs">;
+}
+
+export interface RunningWorker {
+  /** Stops all passes and waits for their end. The next worker continues at once. */
+  stop(): Promise<void>;
+}
+
+/** Starts the regular sync of all accounts, and the heartbeat. */
+export function startWorker(options: WorkerOptions): RunningWorker {
+  const { connection, logger, concurrency, pollIntervalMs } = options;
+  const { db } = connection;
+  const limiter = new ConnectionLimiter();
+
+  const scheduler = new Scheduler({
+    leases: {
+      claim: (now) => claimDueAccount(db, now),
+      renew: (lease, now) => renewLease(db, lease, now),
+      release: (lease, nextDueAt) => releaseLease(db, lease, nextDueAt),
+    },
+    runJob: createAccountJob({
+      connection,
+      clock: systemClock,
+      connectorFor: (lease) => createConnector(options, limiter, lease),
+      onFailure: ({ accountId }, error) => {
+        if (error instanceof ConnectorError) {
+          logger.warn({ accountId, code: error.code }, "Sync failed");
+        } else {
+          logger.error({ accountId, err: error }, "Sync failed because of an internal error");
+        }
+      },
+    }),
+    clock: systemClock,
+    concurrency,
+    pollIntervalMs,
+    onError: (stage, err) => logger.error({ stage, err }, "Scheduler step failed"),
+  });
+  scheduler.start();
+
+  const stopping = new AbortController();
+  const heartbeat = keepHeartbeat(options, stopping.signal);
+  return {
+    stop: async () => {
+      stopping.abort();
+      await Promise.all([scheduler.stop(), heartbeat]);
+    },
+  };
+}
+
+async function keepHeartbeat(
+  { connection, logger }: WorkerOptions,
+  stopping: AbortSignal,
+): Promise<void> {
+  while (!stopping.aborted) {
+    try {
+      await recordHeartbeat(connection.db, systemClock.now());
+    } catch (err) {
+      logger.error({ err }, "Heartbeat failed");
+    }
+    await systemClock.sleep(HEARTBEAT_INTERVAL_MS, stopping);
+  }
+}
+
+async function createConnector(
+  { connection: { db }, readKeys, imap }: WorkerOptions,
+  limiter: ConnectionLimiter,
+  { ownerId, accountId }: AccountLease,
+): Promise<MailConnector> {
+  const account = await findAccount(db, ownerId, accountId);
+  const credential = await findCredential(db, ownerId, accountId);
+  // Without a password, only the owner can solve the problem, as after a refused sign-in.
+  if (!account?.imap_config || !credential) throw new ConnectorError("auth_failed");
+  const { host, port, username } = account.imap_config;
+  const preset = PROVIDER_PRESETS.find((item) => item.host === host);
+  return new ImapConnector({
+    ...imap,
+    accountId,
+    host,
+    port,
+    user: username,
+    password: decryptSecret(readKeys(), credential, { ownerId, accountId }),
+    maxConnections: preset?.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
+    limiter,
+  });
+}

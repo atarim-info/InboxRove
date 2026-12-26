@@ -84,7 +84,8 @@ export async function generateApiTypes() {
       const success = Object.entries(operation.responses).filter(([code]) => /^2/.test(code));
       if (success.length !== 1) throw new Error(`${path}: exactly one 2xx response is necessary`);
       const body = operation.requestBody?.content["application/json"].schema;
-      const response = resolveRef(success[0][1]).content?.["application/json"].schema;
+      const content = resolveRef(success[0][1]).content;
+      const response = (content?.["application/json"] ?? content?.["text/plain"])?.schema;
       const fields = {
         params: parametersType(parameters, "path"),
         query: parametersType(parameters, "query"),

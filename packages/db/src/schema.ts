@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -13,6 +13,7 @@ export const COLLECTIONS = {
   syncStage: "sync_stage",
   deletionLedger: "deletion_ledger",
   systemMeta: "system_meta",
+  workerHeartbeat: "worker_heartbeat",
 } as const;
 
 export interface CollectionSchemaSpec {
@@ -340,6 +341,17 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           version: { bsonType: "int" },
           updated_at: { bsonType: "date" },
         },
+      },
+    },
+    indexes: [],
+  },
+  {
+    name: COLLECTIONS.workerHeartbeat,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["_id", "beat_at"],
+        properties: { _id: { bsonType: "string" }, beat_at: { bsonType: "date" } },
       },
     },
     indexes: [],

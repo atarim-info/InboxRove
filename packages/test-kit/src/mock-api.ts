@@ -37,8 +37,12 @@ function send(response: ServerResponse, status: number, body?: unknown): void {
     response.end();
     return;
   }
-  response.setHeader("content-type", "application/json; charset=utf-8");
-  response.end(JSON.stringify(body));
+  const isText = typeof body === "string";
+  response.setHeader(
+    "content-type",
+    `${isText ? "text/plain" : "application/json"}; charset=utf-8`,
+  );
+  response.end(isText ? body : JSON.stringify(body));
 }
 
 function sendError(response: ServerResponse, code: keyof typeof ERRORS): void {

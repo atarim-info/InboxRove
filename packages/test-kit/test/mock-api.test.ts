@@ -70,7 +70,9 @@ describe("Mock API", () => {
       });
       const text = await response.text();
       expect(response.status, operation.id).toBe(operation.successStatus);
-      expect(text === "" ? undefined : JSON.parse(text)).toEqual(operation.responseExample);
+      const isJson = response.headers.get("content-type")?.startsWith("application/json");
+      const body: unknown = isJson ? JSON.parse(text) : text || undefined;
+      expect(body).toEqual(operation.responseExample);
     }
   });
 

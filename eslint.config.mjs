@@ -48,6 +48,8 @@ export default tseslint.config(
       "packages/db/src/session.ts",
       // The worker looks for due accounts of all owners. Each later step uses the owner of the lease.
       "packages/db/src/lease.ts",
+      // The worker works for all owners, and the heartbeat has no data of an owner.
+      "packages/db/src/heartbeat.ts",
       // The maintenance commands work on the whole database.
       "packages/db/src/backup.ts",
       "packages/db/src/credential-rotation.ts",

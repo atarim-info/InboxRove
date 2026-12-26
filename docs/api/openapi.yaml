@@ -34,7 +34,6 @@ paths:
     get:
       operationId: getReadiness
       summary: Tells that the database is ready and that the worker is active.
-      x-planned: true
       security: []
       responses:
         "200":
@@ -43,6 +42,21 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Status" }
               example: { status: ok }
+        default: { $ref: "#/components/responses/Error" }
+
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Gives numbers about the service for a monitoring program, in the Prometheus form.
+      description: It contains no data of the owner, so it needs no session.
+      security: []
+      responses:
+        "200":
+          description: One line for each number.
+          content:
+            text/plain:
+              schema: { type: string }
+              example: inboxrove_worker_heartbeat_timestamp_seconds{role="worker"} 1790000000
         default: { $ref: "#/components/responses/Error" }
 
   /api/auth/login:
@@ -241,7 +255,9 @@ paths:
     post:
       operationId: refreshAccount
       summary: Asks for a sync now. Repeated requests give one sync.
-      x-planned: true
+      description: |
+        While the provider asks InboxRove to come back later, the status is `already_scheduled`
+        and `nextDueAt` of the account does not change. An account that is not active gives a 409.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
@@ -488,6 +504,7 @@ components:
         - rate_limited
         - internal_error
         - service_unavailable
+        - worker_inactive
 
     HealthCode:
       description: Why the connection to the mail provider does not work.

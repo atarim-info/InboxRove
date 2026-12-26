@@ -117,12 +117,18 @@ importers:
       '@inboxrove/connector-contract':
         specifier: workspace:*
         version: link:../../packages/connector-contract
+      '@inboxrove/connector-imap':
+        specifier: workspace:*
+        version: link:../../packages/connector-imap
       '@inboxrove/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@inboxrove/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@inboxrove/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
 
   packages/api-types: {}
 

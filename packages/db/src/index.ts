@@ -11,6 +11,8 @@ export {
   type ReconcileResult,
 } from "./backup.js";
 export { acknowledgeAccount, type SeenState } from "./acknowledge.js";
+export { readHeartbeat, recordHeartbeat } from "./heartbeat.js";
+export { requestRefresh, type RefreshResult } from "./refresh.js";
 export {
   listMessages,
   type MessagePage,

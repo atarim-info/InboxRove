@@ -25,7 +25,7 @@ If the command says that the key file is not valid, the file can have the format
 
 ## Change the key
 
-1. Stop the API and the worker. They read the key file only at the start.
+1. Stop the API and the worker. They must not save or read a password during the change.
 2. Make a database backup with `pnpm ops:backup`.
 3. Run `pnpm vault:rotate`.
 4. Check that the output says that the new key version is active.

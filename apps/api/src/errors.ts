@@ -25,6 +25,11 @@ export const API_ERRORS = {
   },
   rate_limited: { status: 429, message: "Too many attempts. Try again later.", retryable: true },
   internal_error: { status: 500, message: "Something went wrong.", retryable: false },
+  worker_inactive: {
+    status: 503,
+    message: "The worker does not run, so InboxRove reads no new mail.",
+    retryable: true,
+  },
   service_unavailable: {
     status: 503,
     message: "InboxRove cannot reach its database. Try again later.",
