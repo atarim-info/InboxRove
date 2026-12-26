@@ -5,6 +5,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 /** All errors of the API. docs/api/errors.md lists the same codes. */
 export const API_ERRORS = {
   invalid_request: { status: 400, message: "The request is not valid.", retryable: false },
+  host_not_allowed: {
+    status: 400,
+    message: "InboxRove may not connect to this mail server. See the setting IMAP_ALLOWED_HOSTS.",
+    retryable: false,
+  },
   unauthenticated: { status: 401, message: "Sign in to continue.", retryable: false },
   invalid_credentials: { status: 401, message: "The password is not correct.", retryable: false },
   csrf_rejected: {

@@ -10,12 +10,11 @@ import {
 import { createLogger } from "@inboxrove/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp, hashPassword, SESSION_COOKIE } from "../../src/index.js";
+import { ORIGIN, PASSWORD, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 const testDbName = "inboxrove_auth_integration_test";
-const PASSWORD = "fixture-password-1";
 const NEW_PASSWORD = "fixture-password-2";
-const ORIGIN = "http://localhost:3000";
 const PUBLIC_ROUTES = ["GET /healthz", "POST /api/auth/login"];
 
 describe("Built-in owner login", () => {
@@ -38,13 +37,12 @@ describe("Built-in owner login", () => {
     ({ ownerId } = await provisionLocalOwner(connection, passwordHash));
     now = new Date();
     logs = [];
-    app = await buildApp({
-      db: connection.db,
-      sessionSecret: "s".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
-      now: () => now,
-    });
+    app = await buildApp(
+      testOptions(connection, {
+        logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
+        now: () => now,
+      }),
+    );
   });
 
   afterAll(async () => {
@@ -149,12 +147,7 @@ describe("Built-in owner login", () => {
 
   it("rejects a cookie that was made with a different session secret", async () => {
     const cookie = await loginCookie();
-    app = await buildApp({
-      db: connection.db,
-      sessionSecret: "t".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: () => undefined } }),
-    });
+    app = await buildApp(testOptions(connection, { sessionSecret: "t".repeat(32) }));
     expect((await getSession(cookie)).statusCode).toBe(401);
   });
 
@@ -258,16 +251,12 @@ describe("Built-in owner login", () => {
   });
 
   it("hides internal error details", async () => {
-    app = await buildApp({
-      db: {
-        collection: () => {
-          throw new Error("secret-internal-detail");
-        },
-      } as never,
-      sessionSecret: "s".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: () => undefined } }),
-    });
+    const db = {
+      collection: () => {
+        throw new Error("secret-internal-detail");
+      },
+    } as never;
+    app = await buildApp(testOptions({ client: connection.client, db }));
     const res = await login(PASSWORD);
     expect(res.statusCode).toBe(500);
     expect(res.json()).toMatchObject({ code: "internal_error", retryable: false });

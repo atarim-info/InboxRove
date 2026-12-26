@@ -10,6 +10,13 @@ export {
   type MaintenanceReason,
   type ReconcileResult,
 } from "./backup.js";
+export {
+  createImapAccount,
+  listAccounts,
+  updateAccount,
+  type AccountChanges,
+  type NewImapAccount,
+} from "./account.js";
 export { findCredential, saveCredential, type StoredCredential } from "./credential.js";
 export {
   listAllCredentials,
@@ -49,7 +56,13 @@ export {
   type SyncMode,
   type SyncScan,
 } from "./stage.js";
-export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
+export {
+  findAccount,
+  findMessage,
+  type ImapConfig,
+  type MailAccountDoc,
+  type MailMessageDoc,
+} from "./mail.js";
 export {
   MESSAGE_LIMIT,
   WINDOW_DAYS,

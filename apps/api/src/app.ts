@@ -1,6 +1,9 @@
 import { createRequestId, type AppLogger } from "@inboxrove/core";
-import type { Db } from "@inboxrove/db";
+import type { DestinationPolicy } from "@inboxrove/connector-imap";
+import type { DatabaseConnection } from "@inboxrove/db";
+import type { Keyring } from "@inboxrove/vault";
 import Fastify, { type FastifyInstance } from "fastify";
+import { registerAccounts } from "./accounts.js";
 import { registerAuth } from "./auth/plugin.js";
 import { registerErrors, sendError } from "./errors.js";
 
@@ -12,7 +15,11 @@ declare module "fastify" {
 }
 
 export interface AppOptions {
-  readonly db: Db;
+  readonly connection: Pick<DatabaseConnection, "client" | "db">;
+  /** Reads the keys again for each use, so that a key change needs no restart. */
+  readonly readKeys: () => Keyring;
+  readonly destinations: Pick<DestinationPolicy, "checkHost">;
+  readonly deletionLedgerPath: string;
   readonly sessionSecret: string;
   /** Web origins that may send requests that change data. */
   readonly allowedOrigins: readonly string[];
@@ -21,7 +28,8 @@ export interface AppOptions {
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
-  const { db, sessionSecret, allowedOrigins, logger, now = () => new Date() } = options;
+  const { connection, sessionSecret, allowedOrigins, logger, now = () => new Date() } = options;
+  const { db } = connection;
   const app = Fastify({
     logger: false,
     genReqId: createRequestId,
@@ -48,6 +56,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     reply.header("cache-control", "no-store");
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
+  registerAccounts(app, { ...options, now });
   app.get("/healthz", async () => ({ status: "ok" }));
   return app;
 }

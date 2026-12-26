@@ -23,7 +23,8 @@ export function describeHealth(
 ): AccountHealth {
   const code = account.health_code ?? null;
   const lastSuccess = account.last_success_at?.getTime();
-  const isOld = lastSuccess === undefined || now.getTime() - lastSuccess > STALE_AFTER_MS;
+  // Before the first pass, there are no messages that can be too old.
+  const isOld = lastSuccess !== undefined && now.getTime() - lastSuccess > STALE_AFTER_MS;
   return {
     status: code ? "failed" : lastSuccess === undefined ? "syncing" : "healthy",
     code,

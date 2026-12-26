@@ -23,8 +23,9 @@ All API and worker settings are validated at startup by `@inboxrove/core` (`load
 | `ALLOWED_ORIGINS`               | No       | `localhost` and `127.0.0.1` on `PORT`, with `http` | Web origins that may change data, with commas between them. Example: `https://mail.example.test`.                |
 | `MONGO_URI`                     | Yes      | —                                                  | MongoDB replica-set connection string (supports `MONGO_URI_FILE`).                                               |
 | `MONGO_DB_NAME`                 | No       | `inboxrove`                                        | MongoDB database name.                                                                                           |
-| `EXPECTED_SCHEMA_VERSION`       | No       | `8`                                                | Expected migrated schema version.                                                                                |
+| `EXPECTED_SCHEMA_VERSION`       | No       | `9`                                                | Expected migrated schema version.                                                                                |
 | `VAULT_KEY_FILE`                | Yes      | —                                                  | Path to the credential key file. Create it with `pnpm vault:rotate`. See the [key runbook](runbook/keys.md).     |
+| `DELETION_LEDGER_FILE`          | No       | `secrets/deletion-ledger.json`                     | List of the disconnected accounts. The API writes it. The backup commands must use the same file.                |
 | `SESSION_SECRET`                | Yes      | —                                                  | Key for the stored session hashes, min 32 chars. A new value ends all sessions (supports `SESSION_SECRET_FILE`). |
 | `ACK_TOKEN_SECRET`              | Yes      | —                                                  | HMAC-SHA256 secret for acknowledgement tokens, min 32 chars (supports `ACK_TOKEN_SECRET_FILE`).                  |
 | `POLL_INTERVAL_SECONDS`         | No       | `300`                                              | Worker polling interval in seconds (`>= 60`).                                                                    |
@@ -46,4 +47,4 @@ InboxRove connects only to the servers of the [presets](providers.md) and to the
 - **Blocked by default:** private networks. If your mail server is in one, add its host to `IMAP_ALLOWED_HOSTS` and its network to `IMAP_ALLOWED_PRIVATE_NETWORKS`. The network must be inside `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` or `fc00::/7`.
 - **Certificate:** always checked. A self-signed certificate is refused.
 
-The worker uses these settings when the mail sync is ready.
+The API and the worker must have the same values. The API refuses a new account on another server.

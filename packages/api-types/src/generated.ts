@@ -14,6 +14,7 @@ export type ErrorBody = {
 
 export type ErrorCode =
   | "invalid_request"
+  | "host_not_allowed"
   | "unauthenticated"
   | "invalid_credentials"
   | "csrf_rejected"

@@ -4,10 +4,10 @@ import { createLogger } from "@inboxrove/core";
 import { connectDatabase, migrateDatabase, type DatabaseConnection } from "@inboxrove/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { API_ERRORS, ApiError, buildApp, type ErrorCode } from "../../src/index.js";
+import { ORIGIN, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 const testDbName = "inboxrove_errors_integration_test";
-const ORIGIN = "http://localhost:3000";
 const PROVIDER_TEXT = "imap.provider.test said AUTHENTICATIONFAILED";
 
 function providerError(fields: object = {}): Error {
@@ -21,12 +21,10 @@ describe("Error envelope", () => {
   // The test routes are public paths, because the session check comes before each route.
   const appThatThrows = async (error: unknown, db = connection.db) => {
     logs = [];
-    const app = await buildApp({
-      db,
-      sessionSecret: "s".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
+    const logger = createLogger({
+      destination: { write: (line: string) => void logs.push(line) },
     });
+    const app = await buildApp(testOptions({ client: connection.client, db }, { logger }));
     app.addHook("preHandler", async () => {
       if (error) {
         throw error;

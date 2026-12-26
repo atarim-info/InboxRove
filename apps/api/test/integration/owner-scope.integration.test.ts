@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import process from "node:process";
-import { createLogger } from "@inboxrove/core";
 import {
   COLLECTIONS,
   connectDatabase,
@@ -12,11 +11,11 @@ import {
   type DatabaseConnection,
 } from "@inboxrove/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildApp, hashPassword, sendError, SESSION_COOKIE } from "../../src/index.js";
+import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
+import { buildApp, hashPassword, sendError } from "../../src/index.js";
+import { PASSWORD, signIn, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
-const ORIGIN = "http://localhost:3000";
-const PASSWORD = "fixture-password-1";
 
 interface Ids {
   readonly account: string;
@@ -87,13 +86,8 @@ describe("Owner scoping of all routes with an ID", () => {
     own = await addMail(ownerId);
     foreign = await addMail(otherOwnerId);
 
-    app = await buildApp({
-      db,
-      sessionSecret: "s".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: () => undefined } }),
-    });
-    // The product has no route with an ID yet. These test routes show that the check works.
+    app = await buildApp(testOptions(connection));
+    // These test routes show that the check works.
     app.get<{ Params: { id: string } }>("/api/test/accounts/:id", async (request, reply) => {
       const account = await findAccount(db, request.ownerSession?.ownerId ?? "", request.params.id);
       return account ? { id: account.id } : sendError(request, reply, "not_found");
@@ -111,17 +105,7 @@ describe("Owner scoping of all routes with an ID", () => {
       return matchedCount ? { id: request.params.id } : sendError(request, reply, "not_found");
     });
 
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/auth/login",
-      headers: { origin: ORIGIN },
-      payload: { password: PASSWORD },
-    });
-    headers = {
-      origin: ORIGIN,
-      "x-csrf-token": res.json().csrfToken,
-      cookie: `${SESSION_COOKIE}=${res.cookies[0]?.value}`,
-    };
+    headers = await signIn(app);
   });
 
   afterAll(async () => {
@@ -132,7 +116,8 @@ describe("Owner scoping of all routes with an ID", () => {
 
   it("returns the same 404 for a missing ID and for an ID of another owner", async () => {
     const routes = app.registeredRoutes.filter(({ url }) => /[:*]/.test(url));
-    expect(routes.length).toBeGreaterThanOrEqual(3);
+    expect(routes.length).toBeGreaterThanOrEqual(5);
+    const operations = loadApiOperations();
 
     for (const { method, url } of routes) {
       const name = `${method} ${url}`;
@@ -140,11 +125,16 @@ describe("Owner scoping of all routes with an ID", () => {
       if (!kind) {
         throw new Error(`Add the route ${name} to ID_KINDS`);
       }
+      // A route with a body checks the body first, so the request needs a correct one.
+      const payload = operations.find(
+        (item) => item.method === method && item.path === url.replace(":id", "{id}"),
+      )?.requestExample as object | undefined;
       const call = async (id: string) => {
         const res = await app.inject({
           method: method as "GET",
           url: url.replace(":id", id),
           headers,
+          ...(payload && { payload }),
         });
         const { requestId, ...body } = res.json();
         expect(requestId, name).toEqual(expect.any(String));

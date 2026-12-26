@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -82,6 +82,18 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           id: { bsonType: "string" },
           owner_id: { bsonType: "string" },
           connector_kind: { enum: ["imap", "gmail"] },
+          imap_config: {
+            bsonType: "object",
+            required: ["host", "port", "username"],
+            // No other field is possible, so nobody can store a password here by mistake.
+            additionalProperties: false,
+            properties: {
+              host: { bsonType: "string" },
+              port: { bsonType: "int" },
+              username: { bsonType: "string" },
+            },
+          },
+          created_at: { bsonType: "date" },
           label: { bsonType: "string" },
           lifecycle_state: {
             enum: ["active", "paused", "reauthorization_required", "deleting"],

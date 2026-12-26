@@ -1,5 +1,6 @@
 import process from "node:process";
 import { loadConfig, verifyStartup } from "@inboxrove/core";
+import { DestinationPolicy } from "@inboxrove/connector-imap";
 import { connectDatabase, readSchemaVersion } from "@inboxrove/db";
 import { readKeyring } from "@inboxrove/vault";
 import { buildApp } from "./app.js";
@@ -16,7 +17,13 @@ try {
   // Stops here if the key file is damaged, and not later when an account needs it.
   readKeyring(config.VAULT_KEY_FILE);
   const app = await buildApp({
-    db: connection.db,
+    connection,
+    readKeys: () => readKeyring(config.VAULT_KEY_FILE),
+    destinations: new DestinationPolicy({
+      allowedHosts: config.IMAP_ALLOWED_HOSTS,
+      allowedPrivateNetworks: config.IMAP_ALLOWED_PRIVATE_NETWORKS,
+    }),
+    deletionLedgerPath: config.DELETION_LEDGER_FILE,
     sessionSecret: config.SESSION_SECRET,
     allowedOrigins: config.ALLOWED_ORIGINS,
     logger,
