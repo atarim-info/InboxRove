@@ -1,3 +1,4 @@
+import type { HealthCode } from "@inboxrove/connector-contract";
 import type { Db, Long, WithId } from "mongodb";
 import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
 import { COLLECTIONS } from "./schema.js";
@@ -13,6 +14,10 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly ack_sequence: Long;
   readonly next_due_at?: Date | null;
   readonly last_success_at?: Date | null;
+  /** Why the last pass failed, or null after a complete pass. */
+  readonly health_code?: HealthCode | null;
+  /** The number of failures since the last complete pass. */
+  readonly failure_count?: number;
   /** True when the window has more messages than InboxRove keeps. */
   readonly is_truncated?: boolean;
   readonly lease_id?: string | null;

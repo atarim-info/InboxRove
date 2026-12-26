@@ -17,6 +17,7 @@ export {
   type AccountCredential,
 } from "./credential-rotation.js";
 export { connectDatabase, type DatabaseConnection, type Db } from "./connection.js";
+export { describeHealth, recordSyncFailure, type AccountHealth } from "./health.js";
 export {
   LEASE_MS,
   claimDueAccount,

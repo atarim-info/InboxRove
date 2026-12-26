@@ -9,6 +9,7 @@ import type {
   Db,
   Filter,
   FindCursor,
+  FindOneAndUpdateOptions,
   FindOptions,
   InsertOneOptions,
   InsertOneResult,
@@ -37,6 +38,11 @@ export interface OwnerCollection<T extends OwnedDoc> {
     update: UpdateFilter<T>,
     options?: UpdateOptions,
   ): Promise<UpdateResult<T>>;
+  findOneAndUpdate(
+    filter: Filter<T>,
+    update: UpdateFilter<T>,
+    options: FindOneAndUpdateOptions,
+  ): Promise<WithId<T> | null>;
   /** Runs all updates in one request. An empty list is permitted. */
   updateEach(
     updates: readonly OwnedUpdate<T>[],
@@ -69,6 +75,8 @@ export function ownerCollection<T extends OwnedDoc = OwnedDoc & Record<string, u
     find: (filter, options) => collection.find(owned(filter), options),
     findOne: (filter, options) => collection.findOne(owned(filter), options),
     updateOne: (filter, update, options) => collection.updateOne(owned(filter), update, options),
+    findOneAndUpdate: (filter, update, options) =>
+      collection.findOneAndUpdate(owned(filter), update, options),
     updateEach: async (updates, options) => {
       if (updates.length === 0) return null;
       const operations = updates.map(({ filter, update, upsert = false }) => ({

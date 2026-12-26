@@ -22,9 +22,12 @@ export type ConnectorErrorCode =
 export class ConnectorError extends Error {
   override readonly name = "ConnectorError";
   readonly code: ConnectorErrorCode;
+  /** How long the provider asks to wait, if it gives a time. */
+  readonly retryAfterMs: number | undefined;
 
-  constructor(code: ConnectorErrorCode) {
+  constructor(code: ConnectorErrorCode, { retryAfterMs }: { retryAfterMs?: number } = {}) {
     super(`The mail connector stopped: ${code}`);
     this.code = code;
+    this.retryAfterMs = retryAfterMs;
   }
 }

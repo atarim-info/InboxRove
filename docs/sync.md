@@ -1,0 +1,60 @@
+# How the sync works
+
+The worker syncs each account by itself. One pass reads the changes of one mailbox and publishes them.
+
+## One pass
+
+1. The scheduler finds an account that is due. It takes a lease: the right to sync the account for 120 seconds. It renews the lease every 30 seconds.
+2. The connector reads the mailbox in pages. Each page goes into staging, together with the position after it.
+3. When the last page is there, one transaction publishes all pages. Until then, the owner sees the old messages.
+4. The scheduler sets the next start: 5 minutes later, with a random difference of up to 10 percent.
+
+If the worker stops in the middle, the next worker continues with the stored position.
+
+The first pass is a baseline. It reads the messages of the last 30 days, 1,000 at most. It is silent: none of its messages count as new. InboxRove also starts a baseline when the server does not accept the old position any more, for example after a new UIDVALIDITY number.
+
+## Health of an account
+
+```mermaid
+stateDiagram-v2
+    [*] --> syncing: account added
+    syncing --> healthy: complete pass
+    syncing --> failed: failure
+    healthy --> healthy: complete pass
+    healthy --> failed: failure
+    failed --> failed: failure, longer wait
+    failed --> healthy: complete pass
+    failed --> reauthorization_required: sign-in refused
+    healthy --> reauthorization_required: sign-in refused
+    syncing --> reauthorization_required: sign-in refused
+    reauthorization_required --> syncing: owner gives a new password
+```
+
+`syncing`, `healthy` and `failed` are the health status. `reauthorization_required` is a lifecycle state. In that state, the health status is `failed` with the code `auth_failed`, and InboxRove does not try again by itself.
+
+| Code           | Meaning                                              |
+| -------------- | ---------------------------------------------------- |
+| `auth_failed`  | The provider refused the user name or the password.  |
+| `tls_failed`   | The encrypted connection is not possible.            |
+| `dns_failed`   | The name of the mail server has no address.          |
+| `timeout`      | The server did not answer in 30 seconds.             |
+| `rate_limited` | The provider asks InboxRove to come back later.      |
+| `unavailable`  | The server has a problem, or InboxRove has a defect. |
+| `unsupported`  | InboxRove cannot or must not connect to this server. |
+
+The messages stay in the list during a failure. The API marks them as stale: they can be too old. It also marks them as stale when the last complete pass is more than 15 minutes ago.
+
+## Waiting after a failure
+
+The time before the next try doubles after each failure in a row. A random part of it spreads the accounts.
+
+| Failure in a row | Wait             |
+| ---------------- | ---------------- |
+| 1                | 30 to 60 seconds |
+| 2                | 1 to 2 minutes   |
+| 3                | 2 to 4 minutes   |
+| 4                | 4 to 8 minutes   |
+| 5                | 8 to 16 minutes  |
+| 6 or more        | 15 to 30 minutes |
+
+If the provider asks for a longer time, InboxRove waits that long, but 24 hours at most. A complete pass sets the counter to zero. Each account has its own counter, so a failure does not delay other accounts.

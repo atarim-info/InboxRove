@@ -1,4 +1,4 @@
-import type { HealthCode } from "@inboxrove/connector-contract";
+import { ConnectorError, type HealthCode } from "@inboxrove/connector-contract";
 import { ForbiddenCommandError } from "./command-policy.js";
 import { DestinationError } from "./destination-policy.js";
 
@@ -38,6 +38,14 @@ const TIMEOUT_CODES = new Set([
 const DNS_CODE = /^(EAI_\w+|ENOTFOUND|ENODATA|ESERVFAIL)$/;
 const TLS_CODE =
   /^(ERR_SSL_|ERR_TLS_|CERT_|CRL_|DEPTH_ZERO_|SELF_SIGNED_|UNABLE_TO_|HOSTNAME_MISMATCH|INVALID_|EPROTO$)/;
+
+/** Makes the only error that leaves the connector. It has the wait time of a throttled server. */
+export function toConnectorError(error: unknown): ConnectorError {
+  if (error instanceof ConnectorError) return error;
+  const wait: unknown = (error as { throttleReset?: unknown } | null)?.throttleReset;
+  const retryAfterMs = typeof wait === "number" && wait > 0 ? wait : undefined;
+  return new ConnectorError(toHealthCode(error), retryAfterMs ? { retryAfterMs } : {});
+}
 
 /**
  * Finds the health code for an error of the IMAP client. It returns only the code. The error
