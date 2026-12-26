@@ -62,6 +62,7 @@ interface Session {
 interface Inbox {
   readonly client: ReadOnlyImapClient;
   readonly uidValidity: string;
+  readonly modseq?: string;
 }
 
 /**
@@ -109,6 +110,7 @@ export class ImapConnector implements MailConnector {
         days,
         cap,
         ...found,
+        unread: [],
         pending: found.window,
         removals: [],
         isCompared: false,
@@ -120,23 +122,26 @@ export class ImapConnector implements MailConnector {
 
   async readPage(request: PageRequest): Promise<SyncPage> {
     const start = decodeState(request);
-    return this.withInbox(async ({ client, uidValidity }) => {
+    return this.withInbox(async (inbox) => {
+      const { client, uidValidity } = inbox;
       if (start.uidValidity !== uidValidity) throw new ConnectorError("cursor_invalid");
       let state = start;
       // A baseline compares at its end, to find the messages that arrived in the meantime.
-      if (!state.isCompared && state.pending.length === 0) state = await compare(client, state);
+      if (!state.isCompared && state.pending.length === 0) state = await compare(inbox, state);
 
       const removals = state.removals.slice(0, MAX_PAGE_ROWS);
       const pageSize = MAX_PAGE_ROWS - removals.length;
       // The newest messages have the highest UIDs. They come first.
       const uids = pageSize > 0 ? state.pending.slice(-pageSize) : [];
+      const upserts = await fetchRows(client, uids);
       const content = {
-        upserts: await fetchRows(client, uids),
+        upserts,
         removals: removals.map(String),
         sourceEpoch: uidValidity,
       };
       const next: ScanState = {
         ...state,
+        unread: updateUnread(state.unread, upserts),
         pending: state.pending.slice(0, state.pending.length - uids.length),
         removals: state.removals.slice(removals.length),
       };
@@ -179,7 +184,7 @@ export class ImapConnector implements MailConnector {
             await client.connect();
             await client.openInbox();
           }
-          return work({ client, uidValidity: readUidValidity(client) });
+          return work(readInbox(client));
         };
         const { result, isLast } = await Promise.race([run(), stopped]);
         if (isLast) {
@@ -244,36 +249,72 @@ export class ImapConnector implements MailConnector {
   }
 }
 
-function readUidValidity({ mailbox }: ReadOnlyImapClient): string {
+function readInbox(client: ReadOnlyImapClient): Inbox {
+  const { mailbox } = client;
   // Without this number, a UID does not identify a message for longer than one connection.
   if (!mailbox || !mailbox.uidValidity) throw new ConnectorError("unsupported");
-  return String(mailbox.uidValidity);
+  return {
+    client,
+    uidValidity: String(mailbox.uidValidity),
+    ...(mailbox.highestModseq && { modseq: String(mailbox.highestModseq) }),
+  };
 }
 
-/** Finds the newest `cap` messages of the last days. The server compares only the day. */
-async function searchWindow(client: ReadOnlyImapClient, days: number, cap: number) {
-  const since = new Date(Date.now() - days * DAY_MS);
-  const found = await client.search({ since }, { uid: true, strict: true });
+/** The server compares only the day. */
+async function search(client: ReadOnlyImapClient, days: number, onlyUnread: boolean) {
+  const query = { since: new Date(Date.now() - days * DAY_MS), ...(onlyUnread && { seen: false }) };
+  const found = await client.search(query, { uid: true, strict: true });
   // The server refused the search. An empty list here would remove all messages.
   if (!Array.isArray(found)) throw new ConnectorError("unavailable");
-  const uids = [...found].sort((a, b) => a - b);
+  return [...found].sort((a, b) => a - b);
+}
+
+/** Finds the newest `cap` messages of the last days. */
+async function searchWindow(client: ReadOnlyImapClient, days: number, cap: number) {
+  const uids = await search(client, days, false);
   return { window: uids.slice(-cap), truncated: uids.length > cap };
 }
 
-/** Finds the difference between the window of the last pass and the server. */
-async function compare(client: ReadOnlyImapClient, state: ScanState): Promise<ScanState> {
+/**
+ * Finds the difference between the last pass and the server: new messages, messages that left
+ * the window, and changes of the unread state. The next pages read only these messages.
+ */
+async function compare({ client, modseq }: Inbox, state: ScanState): Promise<ScanState> {
   // An open connection can miss the newest messages until the next command.
   await client.noop();
   const found = await searchWindow(client, state.days, state.cap);
   const before = new Set(state.window);
   const after = new Set(found.window);
+  const added = found.window.filter((uid) => !before.has(uid));
+  const kept = state.window.filter((uid) => after.has(uid));
+
+  let changed: number[] = [];
+  // With the same change number, no message has a new state.
+  if (modseq === undefined || modseq !== state.modseq) {
+    const unreadNow = new Set(await search(client, state.days, true));
+    const unreadBefore = new Set(state.unread);
+    changed = kept.filter((uid) => unreadNow.has(uid) !== unreadBefore.has(uid));
+  }
   return {
     ...state,
     ...found,
-    pending: found.window.filter((uid) => !before.has(uid)),
+    unread: state.unread.filter((uid) => after.has(uid)),
+    // The connection got this number at its start, so a later change always gives a new one.
+    ...(modseq !== undefined && { modseq }),
+    pending: [...added, ...changed].sort((a, b) => a - b),
     removals: state.window.filter((uid) => !after.has(uid)),
     isCompared: true,
   };
+}
+
+/** Uses the state in the rows, because it can be newer than the result of the search. */
+function updateUnread(unread: readonly number[], rows: readonly MessageRow[]): number[] {
+  const result = new Set(unread);
+  for (const row of rows) {
+    if (row.unread) result.add(Number(row.sourceKey));
+    else result.delete(Number(row.sourceKey));
+  }
+  return [...result];
 }
 
 /** A message that another client removed in the meantime gives no row. */

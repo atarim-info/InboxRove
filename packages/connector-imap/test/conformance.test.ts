@@ -10,10 +10,10 @@ import { ConnectionLimiter, DestinationPolicy, ImapConnector } from "../src/inde
 const USER = "owner@example.test";
 const PASSWORD = "fake-conformance-password";
 
-const harness: ConformanceHarness = {
+const harnessFor = (condstore: boolean): ConformanceHarness => ({
   findForbidden: findForbiddenImapCommands,
   openMailbox: async () => {
-    const server = await ImapTestServer.start({ user: USER, password: PASSWORD });
+    const server = await ImapTestServer.start({ user: USER, password: PASSWORD, condstore });
     const connectors: ImapConnector[] = [];
     return {
       secret: PASSWORD,
@@ -51,12 +51,15 @@ const harness: ConformanceHarness = {
       },
     };
   },
-};
+});
 
 describe("ImapConnector with the conformance suite", () => {
-  it("passes the connection and baseline checks", async () => {
-    const { passed, failures } = await runConformance(harness, ["connection", "baseline"]);
+  it.each([
+    ["without CONDSTORE", false],
+    ["with CONDSTORE", true],
+  ])("passes all checks %s", async (_name, condstore) => {
+    const { passed, failures } = await runConformance(harnessFor(condstore));
     expect(failures).toEqual([]);
-    expect(passed.length).toBeGreaterThanOrEqual(13);
+    expect(passed).toHaveLength(20);
   });
 });

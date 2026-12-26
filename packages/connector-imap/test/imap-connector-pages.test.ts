@@ -24,8 +24,8 @@ const mails = (count: number): TestServerMail[] =>
     unread: true,
   }));
 
-async function setUp(options: Partial<ImapConnectorOptions> = {}) {
-  const server = await ImapTestServer.start({ user: USER, password: PASSWORD });
+async function setUp(options: Partial<ImapConnectorOptions> = {}, condstore = false) {
+  const server = await ImapTestServer.start({ user: USER, password: PASSWORD, condstore });
   cleanups.push(() => server.close());
   const limiter = new ConnectionLimiter();
   const connect = (): ImapConnector => {
@@ -137,4 +137,58 @@ describe("ImapConnector pages", () => {
       });
     },
   );
+
+  describe.each([
+    ["without CONDSTORE", false],
+    ["with CONDSTORE", true],
+  ])("in a later pass %s", (_name, condstore) => {
+    const firstPass = async () => {
+      const { server, connect } = await setUp({}, condstore);
+      const uids = server.deliver(mails(150));
+      const connector = connect();
+      const pages = await readAll(connector, await begin(connector));
+      server.trace.length = 0;
+      const next = async (cursor = pages.at(-1)?.completedCursor ?? "") =>
+        readAll(connect(), { kind: "cursor", cursor });
+      return { server, uids, next };
+    };
+    const countOf = (server: ImapTestServer, text: string) =>
+      server.trace.filter((line) => line.includes(text)).length;
+
+    it("reads no message if nothing changed", async () => {
+      const { server, next } = await firstPass();
+      expect(await next()).toMatchObject([{ upserts: [], removals: [] }]);
+      expect(countOf(server, "UID FETCH")).toBe(0);
+      expect(countOf(server, "UNSEEN")).toBe(condstore ? 0 : 1);
+    });
+
+    it("reads only the messages with a change", async () => {
+      const { server, uids, next } = await firstPass();
+      server.setUnread(uids[3] as number, false);
+      server.setUnread(uids[9] as number, false);
+      const pages = await next();
+      expect(keysOf(pages).sort()).toEqual([uids[3], uids[9]].sort());
+      expect(pages[0]?.upserts.map(({ unread }) => unread)).toEqual([false, false]);
+
+      server.setUnread(uids[3] as number, true);
+      const last = await next(pages.at(-1)?.completedCursor);
+      expect(keysOf(last)).toEqual([uids[3]]);
+      expect(last[0]?.upserts[0]?.unread).toBe(true);
+    });
+
+    it("finds a change between the search and the fetch in the next pass", async () => {
+      const { server, uids, next } = await firstPass();
+      const uid = uids[3] as number;
+      server.setUnread(uid, false);
+      server.beforeCommand = (command) => {
+        if (command.startsWith("UID FETCH")) server.setUnread(uid, true);
+      };
+      const pages = await next();
+      expect(pages[0]?.upserts[0]?.unread).toBe(true);
+      server.beforeCommand = undefined;
+      server.setUnread(uid, false);
+      const last = await next(pages.at(-1)?.completedCursor);
+      expect(last[0]?.upserts[0]?.unread).toBe(false);
+    });
+  });
 });
