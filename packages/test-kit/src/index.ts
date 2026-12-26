@@ -15,3 +15,8 @@ export { seedDevMailboxes, type DevSeedOptions, type DevSeedResult } from "./smt
 export { loadApiOperations, type ApiOperation } from "./api-contract.js";
 export { MOCK_WRONG_PASSWORD, startMockApi } from "./mock-api.js";
 export { FIXTURE_INTERNAL_DATE, HEADER_FIXTURES, type HeaderFixture } from "./header-fixtures.js";
+export {
+  ImapTestServer,
+  type ImapTestServerOptions,
+  type TestServerMail,
+} from "./imap-test-server.js";

@@ -31,7 +31,8 @@ const ZONE_HOURS: Readonly<Record<string, number>> = {
   pst: -8,
 };
 
-function decodeBytes(bytes: Uint8Array, charset: string): string {
+/** Decodes text with the charset name of the sender. It never throws. */
+export function decodeBytes(bytes: Uint8Array, charset: string): string {
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {
@@ -90,7 +91,7 @@ function decodeValue(value: string): string {
 }
 
 /** Makes safe text for one line: no control characters, no direction overrides, and a limit. */
-function cleanText(text: string, limit: number): string {
+export function cleanText(text: string, limit: number): string {
   return (
     text
       // These characters can show the text in a different order, for example a false file name.
@@ -104,8 +105,8 @@ function cleanText(text: string, limit: number): string {
   );
 }
 
-/** Returns the first value of each field, with the folded lines joined. */
-function readFields(raw: Uint8Array): Map<string, string> {
+/** Returns the first raw value of each field, with the folded lines joined. Names are lowercase. */
+export function readHeaderFields(raw: Uint8Array): Map<string, string> {
   const text = Buffer.from(raw.subarray(0, MAX_HEADER_BYTES)).toString("latin1");
   const fields = new Map<string, string>();
   let name: string | undefined;
@@ -187,7 +188,7 @@ function chooseDate(header: string, { internalDate, observedAt }: HeaderDates) {
  * readable text or an empty string.
  */
 export function normalizeHeaders(raw: Uint8Array, dates: HeaderDates): NormalizedHeaders {
-  const fields = readFields(raw);
+  const fields = readHeaderFields(raw);
   const field = (name: string, limit: number) =>
     cleanText(decodeValue(fields.get(name) ?? ""), limit);
   const messageId = field("message-id", FIELD_LIMITS.messageId);

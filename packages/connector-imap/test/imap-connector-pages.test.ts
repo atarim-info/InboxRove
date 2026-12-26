@@ -1,0 +1,140 @@
+import type { MailConnector, PageRequest, SyncPage } from "@inboxrove/connector-contract";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ImapTestServer, type TestServerMail } from "../../test-kit/src/index.js";
+import {
+  ConnectionLimiter,
+  DestinationPolicy,
+  ImapConnector,
+  type ImapConnectorOptions,
+} from "../src/index.js";
+
+const USER = "owner@example.test";
+const PASSWORD = "fake-page-password";
+const cleanups: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+const mails = (count: number): TestServerMail[] =>
+  Array.from({ length: count }, (_, index) => ({
+    headers: `From: a@example.test\r\nSubject: Mail ${index}`,
+    body: "Text",
+    receivedAt: new Date(Date.now() - 60_000),
+    unread: true,
+  }));
+
+async function setUp(options: Partial<ImapConnectorOptions> = {}) {
+  const server = await ImapTestServer.start({ user: USER, password: PASSWORD });
+  cleanups.push(() => server.close());
+  const limiter = new ConnectionLimiter();
+  const connect = (): ImapConnector => {
+    const connector = new ImapConnector({
+      accountId: "account-1",
+      host: "127.0.0.1",
+      port: server.port,
+      user: USER,
+      password: PASSWORD,
+      security: "plaintext-for-tests",
+      timeoutMs: 1_000,
+      maxConnections: 1,
+      limiter,
+      destinations: new DestinationPolicy({
+        allowedHosts: ["127.0.0.1"],
+        allowLoopbackForTests: true,
+      }),
+      ...options,
+    });
+    cleanups.push(() => connector.closeOrCancel());
+    return connector;
+  };
+  return { server, connect };
+}
+
+async function begin(connector: MailConnector): Promise<PageRequest> {
+  return { kind: "baseline", session: await connector.beginBaseline({ days: 30 }, 1_000) };
+}
+
+async function readAll(connector: MailConnector, first: PageRequest): Promise<SyncPage[]> {
+  const pages: SyncPage[] = [];
+  let request = first;
+  for (;;) {
+    const page = await connector.readPage(request);
+    pages.push(page);
+    if (page.continuation === undefined) return pages;
+    request = { kind: "continuation", continuation: page.continuation };
+  }
+}
+
+const keysOf = (pages: readonly SyncPage[]) =>
+  pages.flatMap(({ upserts }) => upserts.map(({ sourceKey }) => Number(sourceKey)));
+
+describe("ImapConnector pages", () => {
+  it("reads all pages with one sign-in, the newest first, and then closes", async () => {
+    const { server, connect } = await setUp();
+    server.deliver(mails(230));
+    const connector = connect();
+    const pages = await readAll(connector, await begin(connector));
+
+    expect(keysOf(pages.slice(0, 1))).toContain(230);
+    expect(new Set(keysOf(pages)).size).toBe(230);
+    expect(server.signInCount).toBe(1);
+    expect(server.trace.at(-1)).toBe("LOGOUT");
+    await vi.waitFor(() => expect(server.openConnections).toBe(0));
+  });
+
+  it("signs in again when the server closed the connection between two pages", async () => {
+    const { server, connect } = await setUp();
+    server.deliver(mails(150));
+    const connector = connect();
+    const request = await begin(connector);
+    server.dropConnections();
+    await vi.waitFor(() => expect(server.openConnections).toBe(0));
+    expect(keysOf(await readAll(connector, request))).toHaveLength(150);
+    expect(server.signInCount).toBe(2);
+  });
+
+  it("closes a connection that waits too long, so that another connector can start", async () => {
+    const { server, connect } = await setUp({ timeoutMs: 300 });
+    server.deliver(mails(150));
+    const request = await begin(connect());
+    // The limiter permits one connection. The first connector did not close it.
+    expect(keysOf(await readAll(connect(), request))).toHaveLength(150);
+  });
+
+  it("gives the place back after an error", async () => {
+    const { server, connect } = await setUp({ timeoutMs: 200 });
+    server.silent = true;
+    await expect(begin(connect())).rejects.toMatchObject({ code: "timeout" });
+    server.silent = false;
+    await begin(connect());
+  });
+
+  it("reports a message that disappears during the baseline", async () => {
+    const { server, connect } = await setUp();
+    const uids = server.deliver(mails(150));
+    const connector = connect();
+    const request = await begin(connector);
+    server.remove(uids[0] as number);
+    const pages = await readAll(connector, request);
+    expect(keysOf(pages)).not.toContain(uids[0]);
+    expect(pages.flatMap(({ removals }) => removals)).toEqual([String(uids[0])]);
+  });
+
+  it("does not take a refused search for an empty mailbox", async () => {
+    const { server, connect } = await setUp();
+    server.deliver(mails(3));
+    server.refuse = "UID SEARCH";
+    await expect(begin(connect())).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it.each(["", "{}", "not JSON", '{"version":2}', '{"version":1,"uidValidity":"1","window":"x"}'])(
+    "asks for a new baseline for the damaged cursor %j",
+    async (cursor) => {
+      const { connect } = await setUp();
+      await expect(connect().readPage({ kind: "cursor", cursor })).rejects.toMatchObject({
+        code: "cursor_invalid",
+      });
+    },
+  );
+});
