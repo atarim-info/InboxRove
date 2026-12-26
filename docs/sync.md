@@ -75,3 +75,15 @@ A disconnect has these steps:
 4. Delete the account.
 
 If a step fails, the account stays in the state `deleting`. A second disconnect continues. `finishDisconnects` does the same for all such accounts.
+
+## Fault tests
+
+`pnpm test:faults` runs the sync with random faults: crashes, lost leases, provider failures, mailbox changes and owner actions. It uses 25 accounts and 200 random schedules. It needs the local MongoDB.
+
+A seed is the start number of a schedule. The same seed always gives the same schedule. If a run fails, the test prints the seed and its last actions. To run only that schedule again:
+
+```sh
+FAULT_SEED=17 pnpm test:faults
+```
+
+`FAULT_RUNS` changes the number of schedules.

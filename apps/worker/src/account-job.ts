@@ -9,7 +9,10 @@ import { retryDelayMs } from "./backoff.js";
 import type { AccountJob } from "./scheduler.js";
 import { syncAccount, type SyncOptions } from "./sync-account.js";
 
-export interface AccountJobOptions extends Pick<SyncOptions, "connection" | "clock"> {
+export interface AccountJobOptions extends Pick<
+  SyncOptions,
+  "connection" | "clock" | "atCrashPoint"
+> {
   /** Makes the connector with the settings and the secret of the account. */
   readonly connectorFor: (lease: AccountLease) => Promise<MailConnector>;
   readonly random?: () => number;
@@ -19,11 +22,15 @@ export interface AccountJobOptions extends Pick<SyncOptions, "connection" | "clo
 
 /** Makes the job for the scheduler: one pass, and a later retry if the pass fails. */
 export function createAccountJob(options: AccountJobOptions): AccountJob {
-  const { connection, connectorFor, clock, random, onFailure } = options;
+  const { connection, connectorFor, clock, random, onFailure, atCrashPoint } = options;
   return async (lease, signal) => {
     try {
       const connector = await connectorFor(lease);
-      await syncAccount({ connection, connector, clock }, lease, signal);
+      await syncAccount(
+        { connection, connector, clock, ...(atCrashPoint && { atCrashPoint }) },
+        lease,
+        signal,
+      );
       return undefined;
     } catch (error) {
       if (signal.aborted || isLost(error)) return undefined;

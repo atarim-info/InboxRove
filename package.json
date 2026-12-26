@@ -17,6 +17,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:faults": "vitest run --config vitest.faults.config.ts",
     "test:e2e": "echo \"No e2e tests configured yet (added in T6)\"",
     "license:check": "node scripts/check-licenses.mjs",
     "dev:up": "docker compose -f infra/compose.dev.yaml up -d --wait",
