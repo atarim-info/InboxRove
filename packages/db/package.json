@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@inboxrove/connector-contract": "workspace:*",
     "mongodb": "7.9.1"
   }
 }

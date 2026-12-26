@@ -1,9 +1,14 @@
 import type {
   Collection,
+  DeleteOptions,
+  DeleteResult,
   Db,
   Filter,
   FindCursor,
   FindOptions,
+  InsertOneOptions,
+  InsertOneResult,
+  OptionalUnlessRequiredId,
   UpdateFilter,
   UpdateOptions,
   UpdateResult,
@@ -22,10 +27,13 @@ export interface OwnerCollection<T extends OwnedDoc> {
     update: UpdateFilter<T>,
     options?: UpdateOptions,
   ): Promise<UpdateResult<T>>;
+  insertOne(doc: Omit<T, "owner_id">, options?: InsertOneOptions): Promise<InsertOneResult<T>>;
+  deleteMany(filter: Filter<T>, options?: DeleteOptions): Promise<DeleteResult>;
 }
 
 /**
- * Opens a collection for one owner. Each query gets the owner filter here.
+ * Opens a collection for one owner. Each query gets the owner filter here, and each new
+ * document gets the owner.
  * The filter of the caller can only make the result smaller.
  */
 export function ownerCollection<T extends OwnedDoc = OwnedDoc & Record<string, unknown>>(
@@ -39,5 +47,11 @@ export function ownerCollection<T extends OwnedDoc = OwnedDoc & Record<string, u
     find: (filter, options) => collection.find(owned(filter), options),
     findOne: (filter, options) => collection.findOne(owned(filter), options),
     updateOne: (filter, update, options) => collection.updateOne(owned(filter), update, options),
+    insertOne: (doc, options) =>
+      collection.insertOne(
+        { ...doc, owner_id: ownerId } as unknown as OptionalUnlessRequiredId<T>,
+        options,
+      ),
+    deleteMany: (filter, options) => collection.deleteMany(owned(filter), options),
   };
 }

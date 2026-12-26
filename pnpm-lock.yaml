@@ -145,6 +145,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@inboxrove/connector-contract':
+        specifier: workspace:*
+        version: link:../connector-contract
       mongodb:
         specifier: 7.9.1
         version: 7.9.1(socks@2.8.11)

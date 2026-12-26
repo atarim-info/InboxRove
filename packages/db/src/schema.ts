@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -231,6 +231,20 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           generation: { bsonType: "int" },
           mode: { enum: ["baseline", "incremental"] },
           source_epoch: { bsonType: "string" },
+          cursor: { bsonType: ["string", "null"] },
+          scan: {
+            bsonType: ["object", "null"],
+            required: ["scan_id", "generation", "mode", "source_epoch", "next_page_index"],
+            properties: {
+              scan_id: { bsonType: "string" },
+              generation: { bsonType: "int" },
+              mode: { enum: ["baseline", "incremental"] },
+              source_epoch: { bsonType: "string" },
+              next_page_index: { bsonType: "int" },
+              request: { bsonType: ["object", "null"] },
+              completed: { bsonType: ["object", "null"] },
+            },
+          },
         },
       },
     },
@@ -244,13 +258,23 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
     validator: {
       $jsonSchema: {
         bsonType: "object",
-        required: ["owner_id", "account_id", "generation", "scan_id", "page_index"],
+        required: [
+          "owner_id",
+          "account_id",
+          "generation",
+          "scan_id",
+          "page_index",
+          "upserts",
+          "removals",
+        ],
         properties: {
           owner_id: { bsonType: "string" },
           account_id: { bsonType: "string" },
           generation: { bsonType: "int" },
           scan_id: { bsonType: "string" },
           page_index: { bsonType: "int" },
+          upserts: { bsonType: "array", maxItems: 100 },
+          removals: { bsonType: "array", maxItems: 100 },
         },
       },
     },

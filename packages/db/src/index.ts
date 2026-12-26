@@ -25,6 +25,22 @@ export {
   renewLease,
   type AccountLease,
 } from "./lease.js";
+export { LeaseLostError, fenceAccount } from "./fence.js";
+export {
+  MAX_STAGE_PAGES,
+  ScanReplacedError,
+  StageFullError,
+  clearStage,
+  readCheckpoint,
+  readStagedPages,
+  stagePage,
+  startScan,
+  type NewScan,
+  type StagedPage,
+  type SyncCheckpoint,
+  type SyncMode,
+  type SyncScan,
+} from "./stage.js";
 export { findAccount, findMessage, type MailAccountDoc, type MailMessageDoc } from "./mail.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";

@@ -102,4 +102,21 @@ describe("Owner scoping of the repository layer", () => {
     await deleteOwnerSession(db, "b", "hash-b");
     expect(await findOwnerSession(db, "hash-b", now)).toBeNull();
   });
+
+  it("adds and removes documents only for its owner", async () => {
+    const { db } = connection;
+    const ledger = (owner: string) =>
+      ownerCollection<{ owner_id: string; account_id: string; deleted_at: Date }>(
+        db,
+        COLLECTIONS.deletionLedger,
+        owner,
+      );
+    const other = { account_id: "gone", deleted_at: new Date(), owner_id: "b" };
+    await ledger("a").insertOne(other);
+    expect(await ledger("b").findOne({})).toBeNull();
+    expect(await ledger("a").findOne({})).toMatchObject({ account_id: "gone", owner_id: "a" });
+
+    expect((await ledger("b").deleteMany({})).deletedCount).toBe(0);
+    expect((await ledger("a").deleteMany({})).deletedCount).toBe(1);
+  });
 });
