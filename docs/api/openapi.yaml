@@ -362,6 +362,8 @@ paths:
                     subject: Project news
                     snippet: The first draft is ready.
                     unread: true
+                    isNew: true
+                    messageId: <example@sender.test>
                     externalUrl: null
                   - id: 9d1c0a52-3c6f-4a9e-8a53-1f1f6a2b0c02
                     accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
@@ -372,6 +374,8 @@ paths:
                     subject: "<b>Invoice</b> 42"
                     snippet: null
                     unread: false
+                    isNew: false
+                    messageId: <example@sender.test>
                     externalUrl: null
                 nextCursor: null
                 accounts:
@@ -406,6 +410,8 @@ paths:
                 subject: Project news
                 snippet: The first draft is ready.
                 unread: true
+                isNew: true
+                messageId: <example@sender.test>
                 externalUrl: null
         default: { $ref: "#/components/responses/Error" }
 
@@ -595,6 +601,8 @@ components:
         - subject
         - snippet
         - unread
+        - isNew
+        - messageId
         - externalUrl
       properties:
         id: { type: string, format: uuid }
@@ -610,5 +618,13 @@ components:
           type: [string, "null"]
           maxLength: 200
           description: Null when the connector cannot read the text of the message.
-        unread: { type: boolean }
+        unread:
+          type: boolean
+          description: The state at the mail provider.
+        isNew:
+          type: boolean
+          description: True until the owner acknowledges the account in InboxRove.
+        messageId:
+          type: [string, "null"]
+          description: The Message-ID header, for display only. Two messages can have the same one.
         externalUrl: { type: [string, "null"], format: uri }

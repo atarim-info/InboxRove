@@ -85,7 +85,12 @@ export type Message = {
   subject: string;
   /** Null when the connector cannot read the text of the message. */
   snippet: string | null;
+  /** The state at the mail provider. */
   unread: boolean;
+  /** True until the owner acknowledges the account in InboxRove. */
+  isNew: boolean;
+  /** The Message-ID header, for display only. Two messages can have the same one. */
+  messageId: string | null;
   externalUrl: string | null;
 };
 
