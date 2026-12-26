@@ -19,3 +19,5 @@ export {
   DestinationPolicy,
   type DestinationPolicyOptions,
 } from "./destination-policy.js";
+export { toHealthCode } from "./error-map.js";
+export { ImapConnector, type ImapConnectorOptions } from "./imap-connector.js";
