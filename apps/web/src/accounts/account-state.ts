@@ -13,7 +13,7 @@ export interface AccountState {
 /** The type makes sure that each health code has a text. */
 const HEALTH_HELP: Record<HealthCode, string> = {
   auth_failed:
-    "The mail server refused the user name or the password. Disconnect the account, then add it again with a new app password.",
+    'The mail server refused the user name or the password. Select "New password", then enter a new app password. Your normal password usually does not work.',
   tls_failed:
     "The secure connection to the mail server failed. Check the server name and the port. If they are correct, the certificate of the server is not valid.",
   dns_failed:

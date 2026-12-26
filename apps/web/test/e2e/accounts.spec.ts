@@ -25,10 +25,15 @@ test("adds an account, sees it work, pauses, resumes and disconnects it", async 
   await expect(ownerPage.getByText("There are no accounts yet.")).toBeVisible();
 });
 
-test("tells the owner what to do after a wrong password", async ({ ownerPage }) => {
+test("lets the owner enter a new password after a wrong one", async ({ ownerPage }) => {
   await addAccount(ownerPage, { ...MAILBOX, password: "wrong-password", label: "Test mailbox" });
   const card = ownerPage.getByRole("listitem", { name: "Test mailbox" });
   await expect(card.getByText("Sign-in refused")).toBeVisible();
-  await expect(card.getByText(/add it again with a new app password/)).toBeVisible();
+  await expect(card.getByText(/enter a new app password/)).toBeVisible();
   await expect(ownerPage.locator("body")).not.toContainText("wrong-password");
+
+  await card.getByRole("button", { name: "New password" }).click();
+  await card.getByLabel("New app password").fill(MAILBOX.password);
+  await card.getByRole("button", { name: "Save and connect" }).click();
+  await expect(card.getByText("OK", { exact: true })).toBeVisible();
 });

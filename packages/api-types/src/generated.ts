@@ -126,6 +126,17 @@ export interface Operations {
   };
   /** Deletes the account, its password and its mail data from InboxRove only. */
   disconnectAccount: { params: { id: string }; response: undefined };
+  /** Stores a new password and starts the account again. The messages stay in the list. */
+  reconnectAccount: {
+    params: { id: string };
+    body: {
+      /** The value from the last read. An old value gives a 409. */
+      generation: number;
+      username?: string;
+      password: string;
+    };
+    response: Account;
+  };
   /** Starts the OAuth sign-in at the mail provider. */
   authorizeAccount: { params: { id: string }; response: { authorizationUrl: string } };
   /** Asks for a sync now. Repeated requests give one sync. */
@@ -173,6 +184,7 @@ export const OPERATIONS = {
   createAccount: { method: "POST", path: "/api/accounts" },
   updateAccount: { method: "PATCH", path: "/api/accounts/{id}" },
   disconnectAccount: { method: "DELETE", path: "/api/accounts/{id}" },
+  reconnectAccount: { method: "POST", path: "/api/accounts/{id}/reconnect" },
   authorizeAccount: { method: "POST", path: "/api/accounts/{id}/authorize" },
   refreshAccount: { method: "POST", path: "/api/accounts/{id}/refresh" },
   acknowledgeAccount: { method: "POST", path: "/api/accounts/{id}/acknowledgements" },

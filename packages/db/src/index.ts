@@ -27,6 +27,7 @@ export {
   type FreshnessReport,
 } from "./freshness.js";
 export { claimNewMailAlert } from "./new-mail-alert.js";
+export { reconnectImapAccount, type NewSignIn, type ReconnectResult } from "./reconnect.js";
 export { requestRefresh, type RefreshResult } from "./refresh.js";
 export {
   listMessages,
