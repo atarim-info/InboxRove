@@ -6,10 +6,16 @@
   "type": "module",
   "description": "Gmail API OAuth connector",
   "exports": {
-    ".": "./dist/index.js"
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@inboxrove/connector-contract": "workspace:*"
   }
 }

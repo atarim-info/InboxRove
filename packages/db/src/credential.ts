@@ -1,5 +1,7 @@
 import type { ClientSession, Db } from "mongodb";
 import type { DatabaseConnection } from "./connection.js";
+import { fenceAccount } from "./fence.js";
+import type { AccountLease } from "./lease.js";
 import type { MailAccountDoc } from "./mail.js";
 import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
 import { COLLECTIONS } from "./schema.js";
@@ -43,6 +45,22 @@ export async function saveCredential(
     }
     await writeCredential(db, session, ownerId, accountId, credential);
     return true;
+  });
+}
+
+/**
+ * Stores a credential that the worker got from the provider. It fails when the job lost its lease,
+ * so it never writes over a newer sign-in of the owner.
+ */
+export async function renewCredential(
+  { client, db }: Pick<DatabaseConnection, "client" | "db">,
+  lease: AccountLease,
+  credential: StoredCredential,
+  now: Date,
+): Promise<void> {
+  await withDbTransaction(client, async (session) => {
+    await fenceAccount(db, session, lease, now);
+    await writeCredential(db, session, lease.ownerId, lease.accountId, credential);
   });
 }
 

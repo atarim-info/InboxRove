@@ -3,11 +3,12 @@ import type { Account, AccountSetup } from "@inboxrove/api-types";
 import {
   MESSAGE_LIMIT,
   WINDOW_DAYS,
+  createGmailAccount,
   createImapAccount,
   describeHealth,
   disconnectAccount,
   listAccounts,
-  reconnectImapAccount,
+  reconnectAccount,
   updateAccount,
   type MailAccountDoc,
 } from "@inboxrove/db";
@@ -18,10 +19,8 @@ import { ApiError } from "./errors.js";
 
 type AccountOptions = Pick<
   AppOptions,
-  "connection" | "readKeys" | "destinations" | "deletionLedgerPath" | "logger"
+  "connection" | "readKeys" | "destinations" | "deletionLedgerPath" | "logger" | "gmail"
 > & { readonly now: () => Date };
-
-type ImapSetup = Extract<AccountSetup, { connectorKind: "imap" }>;
 
 const LABEL = { type: "string", minLength: 1, maxLength: 100, pattern: "\\S" };
 /** A control character could change the IMAP command that has this text. */
@@ -42,7 +41,7 @@ export function ownerIdOf(request: FastifyRequest): string {
   return request.ownerSession.ownerId;
 }
 
-function toAccount(doc: MailAccountDoc, now: Date): Account {
+export function toAccount(doc: MailAccountDoc, now: Date): Account {
   return {
     id: doc.id,
     label: doc.label,
@@ -62,7 +61,7 @@ function toAccount(doc: MailAccountDoc, now: Date): Account {
 }
 
 export function registerAccounts(app: FastifyInstance, options: AccountOptions): void {
-  const { connection, readKeys, destinations, deletionLedgerPath, logger, now } = options;
+  const { connection, readKeys, destinations, deletionLedgerPath, logger, gmail, now } = options;
   const { db } = connection;
 
   app.get("/api/accounts", async (request) => {
@@ -70,40 +69,50 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
     return { accounts: accounts.map((account) => toAccount(account, now())) };
   });
 
-  app.post<{ Body: ImapSetup }>(
+  app.post<{ Body: AccountSetup }>(
     "/api/accounts",
     {
       schema: {
         body: {
           type: "object",
-          required: ["connectorKind", "label", "host", "port", "username", "password"],
-          properties: {
-            // The Gmail connector does not exist yet.
-            connectorKind: { const: "imap" },
-            label: LABEL,
-            host: oneLine(253),
-            port: { type: "integer", minimum: 1, maximum: 65_535 },
-            username: oneLine(320),
-            password: oneLine(1_024),
+          required: ["connectorKind", "label"],
+          properties: { connectorKind: { enum: ["imap", "gmail"] }, label: LABEL },
+          if: { properties: { connectorKind: { const: "imap" } } },
+          then: {
+            required: ["host", "port", "username", "password"],
+            properties: {
+              host: oneLine(253),
+              port: { type: "integer", minimum: 1, maximum: 65_535 },
+              username: oneLine(320),
+              password: oneLine(1_024),
+            },
           },
         },
       },
     },
     async (request, reply) => {
       const ownerId = ownerIdOf(request);
-      const { label, port, username, password } = request.body;
-      const host = request.body.host.trim().toLowerCase();
+      const { body } = request;
+      const id = randomUUID();
+      const label = body.label.trim();
+      if (body.connectorKind === "gmail") {
+        if (!gmail) throw new ApiError("google_not_configured");
+        const account = await createGmailAccount(db, ownerId, { id, label }, now());
+        logger.info({ requestId: request.id, accountId: id }, "Account added");
+        return reply.code(201).send(toAccount(account, now()));
+      }
+      const { port, username, password } = body;
+      const host = body.host.trim().toLowerCase();
       try {
         destinations.checkHost(host);
       } catch {
         throw new ApiError("host_not_allowed");
       }
-      const id = randomUUID();
       const credential = encryptSecret(readKeys(), password, { ownerId, accountId: id });
       const account = await createImapAccount(
         connection,
         ownerId,
-        { id, label: label.trim(), config: { host, port, username }, credential },
+        { id, label, config: { host, port, username }, credential },
         now(),
       );
       logger.info({ requestId: request.id, accountId: id }, "Account added");
@@ -172,12 +181,12 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
       const { id } = request.params;
       const { generation, username, password } = request.body;
       const credential = encryptSecret(readKeys(), password, { ownerId, accountId: id });
-      const result = await reconnectImapAccount(
+      const result = await reconnectAccount(
         connection,
         ownerId,
         id,
         generation,
-        { credential, username },
+        { connectorKind: "imap", credential, username },
         now(),
       );
       if (result.status === "username_locked") throw new ApiError("invalid_request");

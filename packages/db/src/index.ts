@@ -27,7 +27,7 @@ export {
   type FreshnessReport,
 } from "./freshness.js";
 export { claimNewMailAlert } from "./new-mail-alert.js";
-export { reconnectImapAccount, type NewSignIn, type ReconnectResult } from "./reconnect.js";
+export { reconnectAccount, type NewSignIn, type ReconnectResult } from "./reconnect.js";
 export { requestRefresh, type RefreshResult } from "./refresh.js";
 export {
   listMessages,
@@ -36,13 +36,20 @@ export {
   type MessageQuery,
 } from "./message-list.js";
 export {
+  createGmailAccount,
   createImapAccount,
   listAccounts,
   updateAccount,
   type AccountChanges,
+  type NewGmailAccount,
   type NewImapAccount,
 } from "./account.js";
-export { findCredential, saveCredential, type StoredCredential } from "./credential.js";
+export {
+  findCredential,
+  renewCredential,
+  saveCredential,
+  type StoredCredential,
+} from "./credential.js";
 export {
   listAllCredentials,
   replaceCredential,

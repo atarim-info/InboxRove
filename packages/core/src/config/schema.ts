@@ -20,6 +20,18 @@ function isWebOrigin(value: string): boolean {
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
 const NETWORK_PATTERN = /^[0-9a-f.:]+\/\d{1,3}$/i;
 
+/** Google sends the browser to this address. Without TLS, Google permits only this computer. */
+function isGmailRedirect(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol, hostname, pathname, search, hash } = new URL(value);
+  const isLocal = protocol === "http:" && ["localhost", "127.0.0.1"].includes(hostname);
+  return (
+    (protocol === "https:" || isLocal) &&
+    pathname === "/api/accounts/oauth/gmail/callback" &&
+    search + hash === ""
+  );
+}
+
 /** A list with commas between the values. An empty text is an empty list. */
 const listMatching = (pattern: RegExp) =>
   z
@@ -64,13 +76,20 @@ const ConfigSchema = z
     NTFY_TOKEN: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
-    GMAIL_OAUTH_REDIRECT_URI: z.string().url().optional(),
+    GMAIL_OAUTH_REDIRECT_URI: z.string().refine(isGmailRedirect).optional(),
   })
   .superRefine((config, context) => {
     const refuse = (field: string) =>
       context.addIssue({ code: "custom", path: [field], message: "Not valid" });
     if (config.NTFY_URL && !config.NTFY_TOPIC) refuse("NTFY_TOPIC");
     if (config.NTFY_TOPIC && !config.NTFY_URL) refuse("NTFY_URL");
+    const google = [
+      "GMAIL_OAUTH_CLIENT_ID",
+      "GMAIL_OAUTH_CLIENT_SECRET",
+      "GMAIL_OAUTH_REDIRECT_URI",
+    ] as const;
+    const missing = google.filter((name) => !config[name]);
+    if (missing.length < google.length) missing.forEach(refuse);
     // Without TLS, other computers on the way can read the token. So only in an own network.
     const isPlain = config.NTFY_URL?.startsWith("http:");
     if (isPlain && config.NTFY_ALLOWED_PRIVATE_NETWORKS.length === 0) refuse("NTFY_URL");

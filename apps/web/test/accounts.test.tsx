@@ -3,7 +3,7 @@ import type { Account, HealthCode } from "@inboxrove/api-types";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeAccount } from "../src/accounts/account-state.js";
 import { App } from "../src/App.js";
 
@@ -172,6 +172,66 @@ describe("Accounts page", () => {
     open();
     await click("Pause");
     expect((await screen.findByRole("alert")).textContent).toContain("changed in the meantime");
+  });
+});
+
+describe("Google sign-in", () => {
+  const SIGN_IN_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=example";
+  const gmail: Account = {
+    ...account,
+    connectorKind: "gmail",
+    lifecycleState: "reauthorization_required",
+    health: { status: "syncing", code: null, isStale: false },
+    lastSuccessAt: null,
+    nextDueAt: null,
+  };
+  let assign: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+  });
+  afterEach(() => assign.mockRestore());
+
+  const addGmail = async () => {
+    open("/accounts/new");
+    const provider = await screen.findByLabelText("Provider");
+    await userEvent.selectOptions(provider, "Gmail: sign in with Google");
+    expect(screen.queryByLabelText("App password")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Name in InboxRove"), "My Gmail");
+    await click("Continue to Google");
+  };
+
+  it("adds an account without a password and opens the page of Google", async () => {
+    answer = (call) =>
+      call.endsWith("/authorize") ? json(200, { authorizationUrl: SIGN_IN_URL }) : json(201, gmail);
+    await addGmail();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(SIGN_IN_URL));
+    expect(calls).toEqual([
+      { call: "POST /api/accounts", body: { connectorKind: "gmail", label: "My Gmail" } },
+      { call: "POST /api/accounts/account-1/authorize", body: undefined },
+    ]);
+  });
+
+  it("explains that InboxRove is not registered at Google", async () => {
+    answer = () => refuse(400, "google_not_configured");
+    await addGmail();
+    expect((await screen.findByRole("alert")).textContent).toContain("google-sign-in.md");
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("starts the sign-in again from the account, and not at another address", async () => {
+    accounts = [gmail];
+    answer = () => json(200, { authorizationUrl: "https://evil.example.test/" });
+    open("/accounts?signin=failed");
+    expect(await screen.findByText("Sign-in needed")).toBeDefined();
+    expect(screen.getByText(/sign-in did not finish/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "New password" })).toBeNull();
+    await click("Sign in with Google");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(assign).not.toHaveBeenCalled();
+
+    answer = () => json(200, { authorizationUrl: SIGN_IN_URL });
+    await click("Sign in with Google");
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(SIGN_IN_URL));
   });
 });
 

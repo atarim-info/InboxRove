@@ -19,6 +19,7 @@
     "@fastify/cookie": "11.1.6",
     "@fastify/rate-limit": "11.3.1",
     "@inboxrove/api-types": "workspace:*",
+    "@inboxrove/connector-gmail": "workspace:*",
     "@inboxrove/connector-imap": "workspace:*",
     "@inboxrove/core": "workspace:*",
     "@inboxrove/db": "workspace:*",

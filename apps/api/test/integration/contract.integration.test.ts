@@ -73,7 +73,9 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     const addObjectFor = async (path: string): Promise<string> => {
       if (path === "/api/messages/{id}") return messageId;
       if (!path.startsWith("/api/accounts/")) throw new Error(`Add a test object for ${path}`);
-      const setup = existing.find(({ id }) => id === "createAccount")?.requestExample as object;
+      const setup = path.endsWith("/authorize")
+        ? { connectorKind: "gmail", label: "Gmail" }
+        : (existing.find(({ id }) => id === "createAccount")?.requestExample as object);
       const url = "/api/accounts";
       const created = await app.inject({ method: "POST", url, headers, payload: setup });
       return created.json<{ id: string }>().id;

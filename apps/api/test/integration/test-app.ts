@@ -17,6 +17,8 @@ export const ORIGIN = "http://localhost:3000";
 export const PASSWORD = "fixture-password-1";
 export const ALLOWED_HOST = "imap.example.test";
 
+export const GMAIL_REDIRECT = `${ORIGIN}/api/accounts/oauth/gmail/callback`;
+
 const KEYS = new Map([[1, randomBytes(32)]]);
 
 /** Settings for an app that does not read files or the environment. */
@@ -28,6 +30,7 @@ export function testOptions(
     connection,
     readKeys: () => KEYS,
     destinations: new DestinationPolicy({ allowedHosts: [ALLOWED_HOST] }),
+    gmail: { clientId: "fake-client-id", redirectUri: GMAIL_REDIRECT },
     deletionLedgerPath: join(tmpdir(), `inboxrove-ledger-${randomBytes(8).toString("hex")}.json`),
     sessionSecret: "s".repeat(32),
     ackTokenSecret: "a".repeat(32),

@@ -50,6 +50,9 @@ importers:
       '@inboxrove/api-types':
         specifier: workspace:*
         version: link:../../packages/api-types
+      '@inboxrove/connector-gmail':
+        specifier: workspace:*
+        version: link:../../packages/connector-gmail
       '@inboxrove/connector-imap':
         specifier: workspace:*
         version: link:../../packages/connector-imap
@@ -159,6 +162,9 @@ importers:
       '@inboxrove/connector-contract':
         specifier: workspace:*
         version: link:../../packages/connector-contract
+      '@inboxrove/connector-gmail':
+        specifier: workspace:*
+        version: link:../../packages/connector-gmail
       '@inboxrove/connector-imap':
         specifier: workspace:*
         version: link:../../packages/connector-imap
@@ -183,7 +189,11 @@ importers:
         specifier: 5.0.1
         version: 5.0.1
 
-  packages/connector-gmail: {}
+  packages/connector-gmail:
+    dependencies:
+      '@inboxrove/connector-contract':
+        specifier: workspace:*
+        version: link:../connector-contract
 
   packages/connector-imap:
     dependencies:

@@ -5,6 +5,7 @@ import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { connectorName, describeAccount, isCheckDue } from "./account-state.js";
+import { openGoogleSignIn } from "./google-sign-in.js";
 import { NewPasswordForm, type NewPassword } from "./NewPasswordForm.js";
 import { StateDot } from "./StateDot.js";
 
@@ -120,9 +121,15 @@ export function AccountCard({
               Resume
             </Button>
           )}
-          <Button disabled={isSending} onClick={() => setIsEditing(true)}>
-            New password
-          </Button>
+          {account.connectorKind === "gmail" ? (
+            <Button disabled={isSending} onClick={() => void run(() => openGoogleSignIn(api, id))}>
+              Sign in with Google
+            </Button>
+          ) : (
+            <Button disabled={isSending} onClick={() => setIsEditing(true)}>
+              New password
+            </Button>
+          )}
           <Button disabled={isSending} onClick={() => setIsAsking(true)}>
             Disconnect
           </Button>

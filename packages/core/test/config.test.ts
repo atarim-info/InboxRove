@@ -58,6 +58,44 @@ describe("configuration and fail-closed startup", () => {
     expect(config.ACK_TOKEN_SECRET).toBe("y".repeat(40));
   });
 
+  describe("Google sign-in", () => {
+    const google = {
+      GMAIL_OAUTH_CLIENT_ID: "fake-id",
+      GMAIL_OAUTH_CLIENT_SECRET: "fake-secret",
+      GMAIL_OAUTH_REDIRECT_URI: "http://localhost:3000/api/accounts/oauth/gmail/callback",
+    };
+    const load = (fields: Record<string, string | undefined>) =>
+      loadConfig({
+        MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+        VAULT_KEY_FILE: "vault.key",
+        SESSION_SECRET: "s".repeat(32),
+        ACK_TOKEN_SECRET: "a".repeat(32),
+        ...google,
+        ...fields,
+      });
+
+    it.each([
+      google.GMAIL_OAUTH_REDIRECT_URI,
+      "https://mail.example.test/api/accounts/oauth/gmail/callback",
+    ])("accepts the address %s", (uri) => {
+      expect(load({ GMAIL_OAUTH_REDIRECT_URI: uri }).GMAIL_OAUTH_REDIRECT_URI).toBe(uri);
+    });
+
+    it.each([
+      ["no secret", { GMAIL_OAUTH_CLIENT_SECRET: undefined }],
+      ["no address", { GMAIL_OAUTH_REDIRECT_URI: undefined }],
+      ["another path", { GMAIL_OAUTH_REDIRECT_URI: "http://localhost:3000/callback" }],
+      [
+        "an address in the network without TLS",
+        {
+          GMAIL_OAUTH_REDIRECT_URI: "http://mail.example.test/api/accounts/oauth/gmail/callback",
+        },
+      ],
+    ])("refuses %s", (_name, fields) => {
+      expect(() => load(fields)).toThrow(StartupConfigError);
+    });
+  });
+
   it("fails with CONFIG_VALIDATION_ERROR when SESSION_SECRET is missing", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
 

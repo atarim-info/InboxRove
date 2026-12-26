@@ -81,8 +81,9 @@ export async function generateApiTypes() {
     const { parameters: shared = [], ...methods } = item;
     for (const [method, operation] of Object.entries(methods)) {
       const parameters = [...shared, ...(operation.parameters ?? [])].map(resolveRef);
-      const success = Object.entries(operation.responses).filter(([code]) => /^2/.test(code));
-      if (success.length !== 1) throw new Error(`${path}: exactly one 2xx response is necessary`);
+      const success = Object.entries(operation.responses).filter(([code]) => /^[23]/.test(code));
+      if (success.length !== 1)
+        throw new Error(`${path}: exactly one 2xx or 3xx response is necessary`);
       const body = operation.requestBody?.content["application/json"].schema;
       const content = resolveRef(success[0][1]).content;
       const response = (content?.["application/json"] ?? content?.["text/plain"])?.schema;
