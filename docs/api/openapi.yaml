@@ -1,0 +1,630 @@
+openapi: 3.1.0
+info:
+  title: InboxRove API
+  version: 0.1.0
+  license: { name: Apache-2.0, identifier: Apache-2.0 }
+  description: |
+    The API for the InboxRove web and mobile clients.
+
+    A route with `x-planned: true` does not exist in the server yet. The contract test
+    compares every other route with the server.
+
+    Every request that is not a GET needs an `Origin` header from `ALLOWED_ORIGINS`.
+servers:
+  - url: /
+security:
+  - session: []
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Tells that the API process runs.
+      security: []
+      responses:
+        "200":
+          description: The process runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+              example: { status: ok }
+        default: { $ref: "#/components/responses/Error" }
+
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Tells that the database is ready and that the worker is active.
+      x-planned: true
+      security: []
+      responses:
+        "200":
+          description: The service is ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+              example: { status: ok }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Starts a session and sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
+            example: { password: example-password }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/session:
+    get:
+      operationId: getSession
+      summary: Returns the current session. A 401 means that the owner must sign in.
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: Ends the session and clears the cookie.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204": { description: The session has ended. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts:
+    get:
+      operationId: listAccounts
+      summary: Lists the mail accounts. It never returns a secret or a sync cursor.
+      x-planned: true
+      responses:
+        "200":
+          description: All accounts of the owner.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [accounts]
+                properties:
+                  accounts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Account" }
+              example:
+                accounts:
+                  - id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                    label: Personal mail
+                    connectorKind: imap
+                    lifecycleState: active
+                    generation: 1
+                    health: { status: healthy, code: null, isStale: false }
+                    lastSuccessAt: "2026-11-10T12:00:00.000Z"
+                    nextDueAt: "2026-11-10T12:05:00.000Z"
+                    coverage: { days: 30, maxMessages: 1000, isTruncated: false }
+                    capabilities: { hasSnippet: true, hasExternalUrl: false }
+                  - id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
+                    label: Old mailbox
+                    connectorKind: imap
+                    lifecycleState: reauthorization_required
+                    generation: 3
+                    health: { status: failed, code: auth_failed, isStale: true }
+                    lastSuccessAt: "2026-11-08T09:30:00.000Z"
+                    nextDueAt: null
+                    coverage: { days: 30, maxMessages: 1000, isTruncated: true }
+                    capabilities: { hasSnippet: true, hasExternalUrl: false }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createAccount
+      summary: Adds an account. The server stores the password encrypted and never returns it.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountSetup" }
+            example:
+              connectorKind: imap
+              label: Personal mail
+              host: imap.example.test
+              port: 993
+              username: alice@example.test
+              password: example-app-password
+      responses:
+        "201":
+          description: The account exists. Its health shows if the connection works.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+              example:
+                id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                label: Personal mail
+                connectorKind: imap
+                lifecycleState: active
+                generation: 1
+                health: { status: syncing, code: null, isStale: false }
+                lastSuccessAt: null
+                nextDueAt: "2026-11-10T12:00:00.000Z"
+                coverage: { days: 30, maxMessages: 1000, isTruncated: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      operationId: updateAccount
+      summary: Changes the label, or pauses and resumes the account.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [generation]
+              minProperties: 2
+              properties:
+                generation:
+                  type: integer
+                  minimum: 1
+                  description: The value from the last read. An old value gives a 409.
+                label: { $ref: "#/components/schemas/Label" }
+                paused: { type: boolean }
+            example: { generation: 1, paused: true }
+      responses:
+        "200":
+          description: The changed account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+              example:
+                id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                label: Personal mail
+                connectorKind: imap
+                lifecycleState: paused
+                generation: 2
+                health: { status: healthy, code: null, isStale: false }
+                lastSuccessAt: "2026-11-10T12:00:00.000Z"
+                nextDueAt: null
+                coverage: { days: 30, maxMessages: 1000, isTruncated: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: disconnectAccount
+      summary: Deletes the account, its password and its mail data from InboxRove only.
+      description: The mailbox at the provider does not change. To repeat the request is safe.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204": { description: The deletion is complete. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts/{id}/authorize:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: authorizeAccount
+      summary: Starts the OAuth sign-in at the mail provider.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The client must open this address.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [authorizationUrl]
+                properties:
+                  authorizationUrl: { type: string, format: uri }
+              example: { authorizationUrl: "https://provider.example.test/authorize?state=example" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts/{id}/refresh:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: refreshAccount
+      summary: Asks for a sync now. Repeated requests give one sync.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: The server accepted the request. The sync is not complete yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { enum: [scheduled, already_scheduled] }
+              example: { status: scheduled }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/accounts/{id}/acknowledgements:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: acknowledgeAccount
+      summary: Acknowledges all new mail of the account, up to the state that the client saw.
+      description: |
+        It covers the whole account, not only the visible page. It changes no mail at the
+        provider. A token from an old account generation gives a 409.
+      x-planned: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publicationToken]
+              properties:
+                publicationToken: { $ref: "#/components/schemas/PublicationToken" }
+            example: { publicationToken: example-publication-token }
+      responses:
+        "200":
+          description: The new count after the acknowledgement.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [accountId, newCount]
+                properties:
+                  accountId: { type: string, format: uuid }
+                  newCount: { type: integer, minimum: 0 }
+              example: { accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01, newCount: 0 }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/messages:
+    get:
+      operationId: listMessages
+      summary: Lists messages, the newest first.
+      x-planned: true
+      parameters:
+        - name: accountId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: unread
+          in: query
+          description: Without this value, the list has read and unread messages.
+          schema: { type: boolean }
+        - name: q
+          in: query
+          description: Search text for the sender, the recipients and the subject.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the last page. Other filters with it give a 400.
+          schema: { type: string, minLength: 1, maxLength: 1024 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: One page, and the new count of each account in the filter.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [messages, nextCursor, accounts]
+                properties:
+                  messages:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: "#/components/schemas/Message" }
+                  nextCursor:
+                    type: [string, "null"]
+                    description: Opaque. It is null on the last page.
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [accountId, newCount, publicationToken]
+                      properties:
+                        accountId: { type: string, format: uuid }
+                        newCount: { type: integer, minimum: 0 }
+                        publicationToken: { $ref: "#/components/schemas/PublicationToken" }
+              example:
+                messages:
+                  - id: 9d1c0a52-3c6f-4a9e-8a53-1f1f6a2b0c01
+                    accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                    receivedAt: "2026-11-10T11:58:00.000Z"
+                    dateIsFallback: false
+                    from: Ann Example <ann@sender.test>
+                    to: alice@example.test
+                    subject: Project news
+                    snippet: The first draft is ready.
+                    unread: true
+                    isNew: true
+                    messageId: <example@sender.test>
+                    externalUrl: null
+                  - id: 9d1c0a52-3c6f-4a9e-8a53-1f1f6a2b0c02
+                    accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
+                    receivedAt: "2026-11-08T09:12:00.000Z"
+                    dateIsFallback: true
+                    from: shop@sender.test
+                    to: alice@example.test
+                    subject: "<b>Invoice</b> 42"
+                    snippet: null
+                    unread: false
+                    isNew: false
+                    messageId: <example@sender.test>
+                    externalUrl: null
+                nextCursor: null
+                accounts:
+                  - accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                    newCount: 1
+                    publicationToken: example-publication-token
+                  - accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
+                    newCount: 0
+                    publicationToken: example-publication-token-2
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/messages/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getMessage
+      summary: Returns one message. It does not mark the message as read at the provider.
+      x-planned: true
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example:
+                id: 9d1c0a52-3c6f-4a9e-8a53-1f1f6a2b0c01
+                accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                receivedAt: "2026-11-10T11:58:00.000Z"
+                dateIsFallback: false
+                from: Ann Example <ann@sender.test>
+                to: alice@example.test
+                subject: Project news
+                snippet: The first draft is ready.
+                unread: true
+                isNew: true
+                messageId: <example@sender.test>
+                externalUrl: null
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: inboxrove_session }
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: The `csrfToken` of the current session.
+      schema: { type: string }
+
+  responses:
+    Session:
+      description: The current session.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Session" }
+          example:
+            ownerId: 2f6d8f0e-55c1-4b1e-9b0a-6a5a3c1d0e01
+            expiresAt: "2099-01-01T00:00:00.000Z"
+            csrfToken: example-csrf-token
+    Error:
+      description: Every error has this form. See errors.md for the status of each code.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+          example:
+            code: not_found
+            message: Not found.
+            retryable: false
+            requestId: 0b6f3c1e-7f0a-4c55-9d0e-2f4b8f1f7a10
+
+  schemas:
+    Status:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { const: ok }
+
+    Session:
+      type: object
+      additionalProperties: false
+      required: [ownerId, expiresAt, csrfToken]
+      properties:
+        ownerId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        csrfToken: { type: string, minLength: 1 }
+
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable, requestId]
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string, description: A safe text for the owner. It can change. }
+        retryable: { type: boolean }
+        requestId: { type: string }
+
+    ErrorCode:
+      enum:
+        - invalid_request
+        - unauthenticated
+        - invalid_credentials
+        - csrf_rejected
+        - not_found
+        - stale_generation
+        - rate_limited
+        - internal_error
+        - service_unavailable
+
+    HealthCode:
+      description: Why the connection to the mail provider does not work.
+      enum:
+        - auth_failed
+        - tls_failed
+        - dns_failed
+        - timeout
+        - rate_limited
+        - unavailable
+        - unsupported
+
+    Label: { type: string, minLength: 1, maxLength: 100 }
+
+    PublicationToken:
+      type: string
+      minLength: 1
+      maxLength: 1024
+      description: Opaque and signed. It identifies the account state that the client saw.
+
+    Account:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+        - connectorKind
+        - lifecycleState
+        - generation
+        - health
+        - lastSuccessAt
+        - nextDueAt
+        - coverage
+        - capabilities
+      properties:
+        id: { type: string, format: uuid }
+        label: { $ref: "#/components/schemas/Label" }
+        connectorKind: { enum: [imap, gmail] }
+        lifecycleState: { enum: [active, paused, reauthorization_required, deleting] }
+        generation: { type: integer, minimum: 1 }
+        health:
+          type: object
+          additionalProperties: false
+          required: [status, code, isStale]
+          properties:
+            status: { enum: [syncing, healthy, failed] }
+            code:
+              oneOf:
+                - $ref: "#/components/schemas/HealthCode"
+                - type: "null"
+            isStale:
+              type: boolean
+              description: True when the messages in the list can be too old.
+        lastSuccessAt: { type: [string, "null"], format: date-time }
+        nextDueAt: { type: [string, "null"], format: date-time }
+        coverage:
+          type: object
+          description: Which part of the Inbox InboxRove keeps.
+          additionalProperties: false
+          required: [days, maxMessages, isTruncated]
+          properties:
+            days: { type: integer, minimum: 1 }
+            maxMessages: { type: integer, minimum: 1 }
+            isTruncated:
+              type: boolean
+              description: True when the period has more messages than `maxMessages`.
+        capabilities:
+          type: object
+          additionalProperties: false
+          required: [hasSnippet, hasExternalUrl]
+          properties:
+            hasSnippet: { type: boolean }
+            hasExternalUrl: { type: boolean }
+
+    AccountSetup:
+      oneOf:
+        - type: object
+          title: ImapSetup
+          additionalProperties: false
+          required: [connectorKind, label, host, port, username, password]
+          properties:
+            connectorKind: { const: imap }
+            label: { $ref: "#/components/schemas/Label" }
+            host: { type: string, minLength: 1, maxLength: 253 }
+            port: { type: integer, minimum: 1, maximum: 65535 }
+            username: { type: string, minLength: 1, maxLength: 320 }
+            password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
+        - type: object
+          title: GmailSetup
+          description: After this request, the client must call `authorizeAccount`.
+          additionalProperties: false
+          required: [connectorKind, label]
+          properties:
+            connectorKind: { const: gmail }
+            label: { $ref: "#/components/schemas/Label" }
+
+    Message:
+      type: object
+      description: Show every text as plain text. The sender controls it.
+      additionalProperties: false
+      required:
+        - id
+        - accountId
+        - receivedAt
+        - dateIsFallback
+        - from
+        - to
+        - subject
+        - snippet
+        - unread
+        - isNew
+        - messageId
+        - externalUrl
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        receivedAt: { type: string, format: date-time }
+        dateIsFallback:
+          type: boolean
+          description: True when the date of the message was missing or not valid.
+        from: { type: string }
+        to: { type: string }
+        subject: { type: string }
+        snippet:
+          type: [string, "null"]
+          maxLength: 200
+          description: Null when the connector cannot read the text of the message.
+        unread:
+          type: boolean
+          description: The state at the mail provider.
+        isNew:
+          type: boolean
+          description: True until the owner acknowledges the account in InboxRove.
+        messageId:
+          type: [string, "null"]
+          description: The Message-ID header, for display only. Two messages can have the same one.
+        externalUrl: { type: [string, "null"], format: uri }

@@ -1,0 +1,96 @@
+import process from "node:process";
+import { createLogger } from "@inboxrove/core";
+import {
+  connectDatabase,
+  migrateDatabase,
+  provisionLocalOwner,
+  type DatabaseConnection,
+} from "@inboxrove/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
+import { buildApp, hashPassword } from "../../src/index.js";
+
+const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
+const ORIGIN = "http://localhost:3000";
+const PASSWORD = "fixture-password-1";
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+type Response = Awaited<ReturnType<App["inject"]>>;
+
+describe("API contract (docs/api/openapi.yaml)", () => {
+  const operations = loadApiOperations();
+  const existing = operations.filter(({ isPlanned }) => !isPlanned);
+  let connection: DatabaseConnection;
+  let app: App;
+
+  beforeAll(async () => {
+    connection = await connectDatabase(mongoUri, "inboxrove_contract_integration_test");
+    await connection.db.dropDatabase();
+    await migrateDatabase(connection.db);
+    await provisionLocalOwner(connection, await hashPassword(PASSWORD));
+    app = await buildApp({
+      db: connection.db,
+      sessionSecret: "s".repeat(32),
+      allowedOrigins: [ORIGIN],
+      logger: createLogger({ destination: { write: () => undefined } }),
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await connection.db.dropDatabase();
+    await connection.close();
+  });
+
+  const expectContract = (id: string, response: Response) => {
+    const operation = existing.find((item) => item.id === id);
+    if (!operation) throw new Error(`The description has no existing operation ${id}`);
+    const body: unknown = response.body === "" ? undefined : response.json();
+    expect(operation.checkResponse(response.statusCode, body), id).toEqual([]);
+  };
+
+  it("describes exactly the routes of the server", () => {
+    const described = existing.map(({ method, path }) => `${method} ${path}`);
+    const registered = app.registeredRoutes.map(
+      ({ method, url }) => `${method} ${url.replace(/:(\w+)/g, "{$1}")}`,
+    );
+    expect(registered.sort(), "Update docs/api/openapi.yaml").toEqual(described.sort());
+  });
+
+  it("agrees with the success and the error response of each route", async () => {
+    const login = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: ORIGIN },
+      payload: { password: PASSWORD },
+    });
+    const { csrfToken } = login.json<{ csrfToken: string }>();
+    const cookie = String(login.headers["set-cookie"]).split(";")[0] ?? "";
+    const headers = { origin: ORIGIN, cookie, "x-csrf-token": csrfToken };
+
+    const results = new Map<string, Response[]>([
+      ["login", [login, await app.inject({ method: "POST", url: "/api/auth/login" })]],
+    ]);
+    // The logout ends the session, so it comes last.
+    const others = existing.filter(({ id }) => id !== "login" && id !== "logout");
+    for (const { id, method, path, requestExample } of [
+      ...others,
+      ...existing.filter((operation) => operation.id === "logout"),
+    ]) {
+      if (path.includes("{")) throw new Error(`Add a test object for ${path}`);
+      const request = { method: method as "GET", url: path, payload: requestExample as object };
+      const refused = await app.inject(request);
+      results.set(id, [await app.inject({ ...request, headers }), refused]);
+    }
+
+    expect([...results.keys()].sort()).toEqual(existing.map(({ id }) => id).sort());
+    for (const { id, isPublic, successStatus } of existing) {
+      const [success, refused] = results.get(id) ?? [];
+      if (!success || !refused) throw new Error(`No result for ${id}`);
+      expect(success.statusCode, id).toBe(successStatus);
+      if (!isPublic) expect(refused.statusCode, id).toBe(401);
+      expectContract(id, success);
+      expectContract(id, refused);
+    }
+  });
+});
