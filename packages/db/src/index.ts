@@ -10,6 +10,7 @@ export {
   type MaintenanceReason,
   type ReconcileResult,
 } from "./backup.js";
+export { acknowledgeAccount, type SeenState } from "./acknowledge.js";
 export {
   listMessages,
   type MessagePage,
@@ -73,6 +74,7 @@ export {
   MESSAGE_LIMIT,
   WINDOW_DAYS,
   countNewMessages,
+  countNewMessagesOf,
   publishScan,
   type Publication,
 } from "./publish.js";

@@ -85,7 +85,15 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     ]) {
       // Each operation gets a new object, so the order of the operations is not important.
       const url = path.includes("{") ? path.replace("{id}", await addObjectFor(path)) : path;
-      const payload = requestExample as object | undefined;
+      let payload = requestExample as object | undefined;
+      if (id === "acknowledgeAccount") {
+        const list = await app.inject({ url: "/api/messages", headers });
+        const { accounts } = list.json<{
+          accounts: { accountId: string; publicationToken: string }[];
+        }>();
+        const account = accounts.find(({ accountId }) => url.includes(accountId));
+        payload = { publicationToken: account?.publicationToken };
+      }
       const request = { method: method as "GET", url, ...(payload && { payload }) };
       const refused = await app.inject(request);
       results.set(id, [await app.inject({ ...request, headers }), refused]);
