@@ -85,6 +85,7 @@ export function resumeAccount(
     ...changes,
     lifecycle_state: "active",
     next_due_at: now,
+    resumed_at: now,
   });
 }
 

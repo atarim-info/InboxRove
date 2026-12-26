@@ -17,9 +17,11 @@ import {
   type DatabaseConnection,
 } from "@inboxrove/db";
 import { decryptSecret, type Keyring } from "@inboxrove/vault";
+import type { Notifier } from "@inboxrove/notify";
 import { createAccountJob } from "./account-job.js";
 import { systemClock } from "./clock.js";
 import { Scheduler } from "./scheduler.js";
+import { runWatchdog } from "./watchdog.js";
 
 /** The API calls the worker inactive after 60 seconds without a heartbeat. */
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -35,6 +37,15 @@ export interface WorkerOptions {
   readonly pollIntervalMs: number;
   /** Which mail servers the worker may use. Tests can also change the security and the time limit. */
   readonly imap: Pick<ImapConnectorOptions, "destinations" | "security" | "timeoutMs">;
+  /** Without this value, the worker sends no alerts. */
+  readonly alerts?: AlertOptions | undefined;
+}
+
+export interface AlertOptions {
+  readonly notifier: Notifier;
+  /** Zero turns this alert off. */
+  readonly stoppedAfterMs: number;
+  readonly quietMs: number;
 }
 
 export interface RunningWorker {
@@ -44,7 +55,7 @@ export interface RunningWorker {
 
 /** Starts the regular sync of all accounts, and the heartbeat. */
 export function startWorker(options: WorkerOptions): RunningWorker {
-  const { connection, logger, concurrency, pollIntervalMs } = options;
+  const { connection, logger, concurrency, pollIntervalMs, alerts } = options;
   const { db } = connection;
   const limiter = new ConnectionLimiter();
 
@@ -75,6 +86,10 @@ export function startWorker(options: WorkerOptions): RunningWorker {
 
   const stopping = new AbortController();
   const heartbeat = keepHeartbeat(options, stopping.signal);
+  if (alerts && alerts.stoppedAfterMs > 0) {
+    const onError = (err: unknown) => logger.error({ err }, "Cannot send an alert");
+    void runWatchdog({ ...alerts, db, clock: systemClock, onError }, stopping.signal);
+  }
   return {
     stop: async () => {
       stopping.abort();

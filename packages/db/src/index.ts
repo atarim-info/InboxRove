@@ -12,6 +12,12 @@ export {
 } from "./backup.js";
 export { acknowledgeAccount, type SeenState } from "./acknowledge.js";
 export { readHeartbeat, recordHeartbeat } from "./heartbeat.js";
+export {
+  closeStoppedAlert,
+  findWatchedAccounts,
+  openStoppedAlert,
+  type WatchedAccount,
+} from "./stopped-alert.js";
 export { requestRefresh, type RefreshResult } from "./refresh.js";
 export {
   listMessages,

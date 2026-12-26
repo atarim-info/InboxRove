@@ -150,6 +150,9 @@ importers:
       '@inboxrove/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@inboxrove/notify':
+        specifier: workspace:*
+        version: link:../../packages/notify
       '@inboxrove/vault':
         specifier: workspace:*
         version: link:../../packages/vault

@@ -20,6 +20,7 @@
     "@inboxrove/connector-imap": "workspace:*",
     "@inboxrove/core": "workspace:*",
     "@inboxrove/db": "workspace:*",
+    "@inboxrove/notify": "workspace:*",
     "@inboxrove/vault": "workspace:*"
   }
 }

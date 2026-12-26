@@ -24,7 +24,7 @@ describe("configuration and fail-closed startup", () => {
   it("starts with valid configuration, key file, and matching schema version", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
     const result = await verifyStartup(
-      { readSchemaVersion: async () => 11 },
+      { readSchemaVersion: async () => 12 },
       {
         APP_ROLE: "api",
         MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
@@ -34,7 +34,7 @@ describe("configuration and fail-closed startup", () => {
       },
     );
 
-    expect(result.schemaVersion).toBe(11);
+    expect(result.schemaVersion).toBe(12);
     expect(result.config.APP_ROLE).toBe("api");
     expect(result.config.PORT).toBe(3000);
     expect(result.config.WORKER_CONCURRENCY).toBe(4);

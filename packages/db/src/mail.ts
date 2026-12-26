@@ -21,6 +21,12 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly sync_sequence: Long;
   readonly ack_sequence: Long;
   readonly created_at?: Date;
+  /** The end of the last pause. */
+  readonly resumed_at?: Date;
+  /** The last alert that this account stopped. */
+  readonly stopped_alert_at?: Date;
+  /** True until the owner gets the alert that the account works again. */
+  readonly is_stopped_alert_open?: boolean;
   readonly next_due_at?: Date | null;
   readonly last_success_at?: Date | null;
   /** Why the last pass failed, or null after a complete pass. */

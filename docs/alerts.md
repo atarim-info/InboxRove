@@ -14,6 +14,16 @@ An alert has only a generic text, for example "2 new messages in 1 account". It 
 
 For your own server in a private network, also set `NTFY_ALLOWED_PRIVATE_NETWORKS`. An address with `http:` is possible only together with this setting, because the token travels without encryption.
 
+## Alert for an account that stopped
+
+InboxRove sends one alert when an account has no complete check for 2 hours. It sends one more alert when the account works again.
+
+- `STOPPED_ALERT_HOURS` changes the 2 hours. `0` turns the alert off.
+- After an alert, the same account gets no second one for 6 hours. `STOPPED_ALERT_QUIET_HOURS` changes this.
+- A paused account gets no alert.
+- After the start of the worker, InboxRove waits 10 minutes before the first alert.
+- If the worker itself does not run, nothing can send an alert. To see this, let a monitoring program open `/readyz`.
+
 ## Rules
 
 - InboxRove connects only to the server in `NTFY_URL`. It uses the same address checks as for mail servers. See [Permitted mail servers](configuration.md#permitted-mail-servers).
