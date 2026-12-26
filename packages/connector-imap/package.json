@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p spike/tsconfig.json"
   },
   "dependencies": {
+    "@inboxrove/connector-contract": "workspace:*",
     "imapflow": "2.15.2"
   }
 }

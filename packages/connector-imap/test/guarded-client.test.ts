@@ -194,9 +194,11 @@ describe("createReadOnlyImapClient", () => {
       "DestinationError",
       "DestinationPolicy",
       "ForbiddenCommandError",
+      "ImapConnector",
       "PROVIDER_PRESETS",
       "WORKSPACE_PACKAGE",
       "createReadOnlyImapClient",
+      "toHealthCode",
     ]);
   });
 });

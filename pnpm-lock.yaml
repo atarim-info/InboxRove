@@ -124,6 +124,9 @@ importers:
 
   packages/connector-imap:
     dependencies:
+      '@inboxrove/connector-contract':
+        specifier: workspace:*
+        version: link:../connector-contract
       imapflow:
         specifier: 2.15.2
         version: 2.15.2
