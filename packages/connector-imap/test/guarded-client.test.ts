@@ -180,7 +180,9 @@ describe("createReadOnlyImapClient", () => {
 
   it("exports no raw client", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
+      "ConnectionLimiter",
       "ForbiddenCommandError",
+      "PROVIDER_PRESETS",
       "WORKSPACE_PACKAGE",
       "createReadOnlyImapClient",
     ]);

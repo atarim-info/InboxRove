@@ -7,3 +7,10 @@ export {
   type ReadOnlyImapOptions,
 } from "./guarded-client.js";
 export { ForbiddenCommandError } from "./command-policy.js";
+export { ConnectionLimiter } from "./connection-limiter.js";
+export {
+  PROVIDER_PRESETS,
+  type Evidence,
+  type PresetTopic,
+  type ProviderPreset,
+} from "./presets.js";
