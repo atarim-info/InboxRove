@@ -10,7 +10,7 @@ interface MediaType {
 
 interface SpecResponse {
   readonly $ref?: string;
-  readonly content?: { readonly "application/json": MediaType };
+  readonly content?: { readonly "application/json"?: MediaType; readonly "text/plain"?: MediaType };
 }
 
 interface SpecOperation {
@@ -67,9 +67,8 @@ export function loadApiOperations(): ApiOperation[] {
         const responses = new Map(
           Object.entries(operation.responses).map(([status, response]) => {
             const name = response.$ref?.split("/").at(-1);
-            const media = (name ? spec.components.responses[name] : response)?.content?.[
-              "application/json"
-            ];
+            const content = (name ? spec.components.responses[name] : response)?.content;
+            const media = content?.["application/json"] ?? content?.["text/plain"];
             return [status, { media, validate: media && compile(media) }];
           }),
         );

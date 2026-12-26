@@ -7,6 +7,7 @@ import { registerAccounts } from "./accounts.js";
 import { registerAuth } from "./auth/plugin.js";
 import { registerErrors, sendError } from "./errors.js";
 import { registerMessages } from "./messages.js";
+import { registerOperations } from "./operations.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -61,6 +62,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   registerAccounts(app, { ...options, now });
   registerMessages(app, options);
-  app.get("/healthz", async () => ({ status: "ok" }));
+  registerOperations(app, { connection, now });
   return app;
 }

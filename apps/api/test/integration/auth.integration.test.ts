@@ -15,7 +15,8 @@ import { ORIGIN, PASSWORD, testOptions } from "./test-app.js";
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 const testDbName = "inboxrove_auth_integration_test";
 const NEW_PASSWORD = "fixture-password-2";
-const PUBLIC_ROUTES = ["GET /healthz", "POST /api/auth/login"];
+// The routes with `security: []` in docs/api/openapi.yaml.
+const PUBLIC_ROUTES = ["GET /healthz", "GET /readyz", "GET /metrics", "POST /api/auth/login"];
 
 describe("Built-in owner login", () => {
   let connection: DatabaseConnection;
@@ -177,7 +178,7 @@ describe("Built-in owner login", () => {
     for (const { method, url } of app.registeredRoutes) {
       const res = await app.inject({ method: method as "GET", url });
       const isPublic = PUBLIC_ROUTES.includes(`${method} ${url}`);
-      expect(res.json().code === "unauthenticated", `${method} ${url}`).toBe(!isPublic);
+      expect(res.body.includes('"code":"unauthenticated"'), `${method} ${url}`).toBe(!isPublic);
       expect(res.statusCode === 401, `${method} ${url}`).toBe(!isPublic);
     }
     // An unknown route does not tell a visitor that it does not exist.

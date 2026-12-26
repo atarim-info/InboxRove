@@ -22,7 +22,8 @@ export type ErrorCode =
   | "stale_generation"
   | "rate_limited"
   | "internal_error"
-  | "service_unavailable";
+  | "service_unavailable"
+  | "worker_inactive";
 
 /** Why the connection to the mail provider does not work. */
 export type HealthCode =
@@ -100,6 +101,8 @@ export interface Operations {
   getHealth: { response: Status };
   /** Tells that the database is ready and that the worker is active. */
   getReadiness: { response: Status };
+  /** Gives numbers about the service for a monitoring program, in the Prometheus form. */
+  getMetrics: { response: string };
   /** Starts a session and sets the session cookie. */
   login: { body: { password: string }; response: Session };
   /** Returns the current session. A 401 means that the owner must sign in. */
@@ -162,6 +165,7 @@ export interface Operations {
 export const OPERATIONS = {
   getHealth: { method: "GET", path: "/healthz" },
   getReadiness: { method: "GET", path: "/readyz" },
+  getMetrics: { method: "GET", path: "/metrics" },
   login: { method: "POST", path: "/api/auth/login" },
   getSession: { method: "GET", path: "/api/auth/session" },
   logout: { method: "POST", path: "/api/auth/logout" },

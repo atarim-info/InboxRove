@@ -50,6 +50,13 @@ pnpm dev:seed
 pnpm test:integration
 ```
 
+Start InboxRove itself. The API answers the browser. The worker reads the mail:
+
+1. Copy `.env.example` to `.env` in `apps/api` and in `apps/worker`, and set the secrets. See [docs/configuration.md](docs/configuration.md).
+2. In one terminal, run `pnpm start:api`.
+3. In a second terminal, run `pnpm start:worker`.
+4. Open `http://localhost:3000/readyz`. The answer `{"status":"ok"}` tells that both work.
+
 Stop and remove the local containers and volumes:
 
 ```bash

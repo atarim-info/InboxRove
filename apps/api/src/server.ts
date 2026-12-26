@@ -1,7 +1,7 @@
 import process from "node:process";
 import { loadConfig, verifyStartup } from "@inboxrove/core";
 import { DestinationPolicy } from "@inboxrove/connector-imap";
-import { connectDatabase, readSchemaVersion } from "@inboxrove/db";
+import { connectDatabase, finishDisconnects, readSchemaVersion } from "@inboxrove/db";
 import { readKeyring } from "@inboxrove/vault";
 import { buildApp } from "./app.js";
 import { createApiLogger } from "./logger.js";
@@ -16,6 +16,12 @@ try {
   });
   // Stops here if the key file is damaged, and not later when an account needs it.
   readKeyring(config.VAULT_KEY_FILE);
+  // The API writes the deletion ledger, so the API completes these disconnects, not the worker.
+  try {
+    await finishDisconnects(connection, config.DELETION_LEDGER_FILE);
+  } catch (err) {
+    logger.error({ err }, "Cannot complete a disconnect. Check the file DELETION_LEDGER_FILE");
+  }
   const app = await buildApp({
     connection,
     readKeys: () => readKeyring(config.VAULT_KEY_FILE),

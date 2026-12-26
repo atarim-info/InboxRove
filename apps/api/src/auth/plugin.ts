@@ -27,7 +27,12 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LOGIN_ATTEMPTS_PER_MINUTE = 10;
 
 // Every other route needs a session. Add a route here only if a visitor may use it.
-const PUBLIC_ROUTES = new Set(["GET /healthz", "POST /api/auth/login"]);
+const PUBLIC_ROUTES = new Set([
+  "GET /healthz",
+  "GET /readyz",
+  "GET /metrics",
+  "POST /api/auth/login",
+]);
 
 // These methods must not change data. All other methods need the CSRF checks.
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
