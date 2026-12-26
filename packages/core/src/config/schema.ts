@@ -51,12 +51,26 @@ const ConfigSchema = z
     IMAP_ALLOWED_HOSTS: listMatching(HOST_PATTERN),
     IMAP_ALLOWED_PRIVATE_NETWORKS: listMatching(NETWORK_PATTERN),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
-    NTFY_URL: z.string().url().optional(),
-    NTFY_TOPIC: z.string().trim().min(1).optional(),
+    NTFY_URL: z.url({ protocol: /^https?$/ }).optional(),
+    // The rule of ntfy for a topic name.
+    NTFY_TOPIC: z
+      .string()
+      .regex(/^[\w-]{1,64}$/)
+      .optional(),
+    NTFY_ALLOWED_PRIVATE_NETWORKS: listMatching(NETWORK_PATTERN),
     NTFY_TOKEN: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_REDIRECT_URI: z.string().url().optional(),
+  })
+  .superRefine((config, context) => {
+    const refuse = (field: string) =>
+      context.addIssue({ code: "custom", path: [field], message: "Not valid" });
+    if (config.NTFY_URL && !config.NTFY_TOPIC) refuse("NTFY_TOPIC");
+    if (config.NTFY_TOPIC && !config.NTFY_URL) refuse("NTFY_URL");
+    // Without TLS, other computers on the way can read the token. So only in an own network.
+    const isPlain = config.NTFY_URL?.startsWith("http:");
+    if (isPlain && config.NTFY_ALLOWED_PRIVATE_NETWORKS.length === 0) refuse("NTFY_URL");
   })
   .transform((config) => ({
     ...config,

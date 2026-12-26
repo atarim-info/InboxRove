@@ -169,6 +169,35 @@ describe("configuration and fail-closed startup", () => {
     }
   });
 
+  it("reads the alert settings, and refuses incomplete and unsafe ones", () => {
+    const load = (settings: Record<string, string>) =>
+      loadConfig({
+        MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+        VAULT_KEY_FILE: "vault.key",
+        SESSION_SECRET: "s".repeat(32),
+        ACK_TOKEN_SECRET: "a".repeat(32),
+        ...settings,
+      });
+    const NTFY_TOPIC = "my-topic_1";
+    expect(load({}).NTFY_URL).toBeUndefined();
+    expect(load({ NTFY_URL: "https://ntfy.example.test", NTFY_TOPIC })).toMatchObject({
+      NTFY_TOPIC,
+      NTFY_ALLOWED_PRIVATE_NETWORKS: [],
+    });
+    const NTFY_ALLOWED_PRIVATE_NETWORKS = "192.168.5.0/24";
+    const local = { NTFY_URL: "http://ntfy:80", NTFY_TOPIC, NTFY_ALLOWED_PRIVATE_NETWORKS };
+    expect(load(local).NTFY_URL).toBe("http://ntfy:80");
+    for (const settings of [
+      { NTFY_TOPIC },
+      { NTFY_URL: "https://ntfy.example.test" },
+      { NTFY_URL: "http://ntfy.example.test", NTFY_TOPIC },
+      { NTFY_URL: "ftp://ntfy.example.test", NTFY_TOPIC },
+      { NTFY_URL: "https://ntfy.example.test", NTFY_TOPIC: "a/b" },
+    ]) {
+      expect(() => load(settings)).toThrow(StartupConfigError);
+    }
+  });
+
   it("fails with SCHEMA_VERSION_MISMATCH when database schema version differs", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
 

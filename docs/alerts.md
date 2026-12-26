@@ -1,0 +1,21 @@
+# Alerts
+
+InboxRove can send alerts to your phone or computer with [ntfy](https://docs.ntfy.sh/). ntfy is a small open-source service: a program sends a text to a topic, and each device that follows the topic shows it.
+
+An alert has only a generic text, for example "2 new messages in 1 account". It never has a sender, a subject, an address or an account name. The code accepts only numbers for the text.
+
+## Set up
+
+1. Choose a server. Use your own ntfy server, or `https://ntfy.sh`.
+2. Choose a topic name with letters, numbers, `_` or `-`. On a public server, everybody who knows the name can read the topic. So use a long random name.
+3. Follow the topic in the ntfy app.
+4. Set `NTFY_URL` and `NTFY_TOPIC` for the worker. If the topic needs a sign-in, also set `NTFY_TOKEN` or `NTFY_TOKEN_FILE`.
+5. Start the worker again.
+
+For your own server in a private network, also set `NTFY_ALLOWED_PRIVATE_NETWORKS`. An address with `http:` is possible only together with this setting, because the token travels without encryption.
+
+## Rules
+
+- InboxRove connects only to the server in `NTFY_URL`. It uses the same address checks as for mail servers. See [Permitted mail servers](configuration.md#permitted-mail-servers).
+- It does not follow a redirect to another server.
+- An alert server that does not work never stops the mail sync.
