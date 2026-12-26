@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { registerAccounts } from "./accounts.js";
 import { registerAuth } from "./auth/plugin.js";
 import { registerErrors, sendError } from "./errors.js";
+import { registerMessages } from "./messages.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -21,6 +22,8 @@ export interface AppOptions {
   readonly destinations: Pick<DestinationPolicy, "checkHost">;
   readonly deletionLedgerPath: string;
   readonly sessionSecret: string;
+  /** Signs the publication tokens and the page cursors. */
+  readonly ackTokenSecret: string;
   /** Web origins that may send requests that change data. */
   readonly allowedOrigins: readonly string[];
   readonly logger: AppLogger;
@@ -57,6 +60,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   registerAccounts(app, { ...options, now });
+  registerMessages(app, options);
   app.get("/healthz", async () => ({ status: "ok" }));
   return app;
 }

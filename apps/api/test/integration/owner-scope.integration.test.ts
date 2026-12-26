@@ -13,7 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
 import { buildApp, hashPassword, sendError } from "../../src/index.js";
-import { PASSWORD, signIn, testOptions } from "./test-app.js";
+import { PASSWORD, addMail, signIn, testAccount, testMessage, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 
@@ -40,34 +40,11 @@ describe("Owner scoping of all routes with an ID", () => {
   let own: Ids;
   let foreign: Ids;
 
-  const addMail = async (ownerId: string): Promise<Ids> => {
-    const ids = { account: randomUUID(), message: randomUUID() };
-    await connection.db.collection(COLLECTIONS.mailAccount).insertOne({
-      id: ids.account,
-      owner_id: ownerId,
-      connector_kind: "imap",
-      label: "Fixture",
-      lifecycle_state: "active",
-      generation: 1,
-      fence_revision: 0,
-      sync_sequence: 0n,
-      ack_sequence: 0n,
-    });
-    await connection.db.collection(COLLECTIONS.mailMessage).insertOne({
-      id: ids.message,
-      owner_id: ownerId,
-      account_id: ids.account,
-      source_epoch: "1",
-      source_key: "1",
-      received_at: new Date(),
-      first_observed_at: new Date(),
-      from: "sender@example.test",
-      to: "alice@example.test",
-      subject: "Fixture",
-      unread: true,
-      first_seen_sequence: 1n,
-    });
-    return ids;
+  const addMailOf = async (ownerId: string): Promise<Ids> => {
+    const account = testAccount(ownerId);
+    const message = testMessage(account);
+    await addMail(connection, account, [message]);
+    return { account: account.id, message: message.id };
   };
 
   beforeAll(async () => {
@@ -83,8 +60,8 @@ describe("Owner scoping of all routes with an ID", () => {
       subject: "other",
       created_at: new Date(),
     });
-    own = await addMail(ownerId);
-    foreign = await addMail(otherOwnerId);
+    own = await addMailOf(ownerId);
+    foreign = await addMailOf(otherOwnerId);
 
     app = await buildApp(testOptions(connection));
     // These test routes show that the check works.
@@ -116,7 +93,7 @@ describe("Owner scoping of all routes with an ID", () => {
 
   it("returns the same 404 for a missing ID and for an ID of another owner", async () => {
     const routes = app.registeredRoutes.filter(({ url }) => /[:*]/.test(url));
-    expect(routes.length).toBeGreaterThanOrEqual(5);
+    expect(routes.length).toBeGreaterThanOrEqual(6);
     const operations = loadApiOperations();
 
     for (const { method, url } of routes) {

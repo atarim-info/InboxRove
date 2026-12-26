@@ -25,6 +25,7 @@ try {
     }),
     deletionLedgerPath: config.DELETION_LEDGER_FILE,
     sessionSecret: config.SESSION_SECRET,
+    ackTokenSecret: config.ACK_TOKEN_SECRET,
     allowedOrigins: config.ALLOWED_ORIGINS,
     logger,
   });

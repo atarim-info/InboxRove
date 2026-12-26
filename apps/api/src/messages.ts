@@ -1,0 +1,106 @@
+import type { Message } from "@inboxrove/api-types";
+import {
+  findAccount,
+  findMessage,
+  listMessages,
+  type MailAccountDoc,
+  type MailMessageDoc,
+  type MessagePosition,
+} from "@inboxrove/db";
+import type { FastifyInstance } from "fastify";
+import { ID_PARAMS, ownerIdOf } from "./accounts.js";
+import type { AppOptions } from "./app.js";
+import { ApiError } from "./errors.js";
+import { createPublicationToken } from "./publication-token.js";
+import { createToken, readToken, type TokenContext } from "./signed-token.js";
+
+interface ListQuery {
+  readonly accountId?: string;
+  readonly unread?: boolean;
+  readonly q?: string;
+  readonly cursor?: string;
+  readonly limit: number;
+}
+
+function toMessage(doc: MailMessageDoc, account: MailAccountDoc): Message {
+  return {
+    id: doc.id,
+    accountId: doc.account_id,
+    receivedAt: doc.received_at.toISOString(),
+    dateIsFallback: doc.date_is_fallback ?? false,
+    from: doc.from,
+    to: doc.to,
+    subject: doc.subject,
+    snippet: doc.snippet ?? null,
+    unread: doc.unread,
+    isNew: doc.first_seen_sequence.greaterThan(account.ack_sequence),
+    messageId: doc.message_id ?? null,
+    externalUrl: doc.external_url ?? null,
+  };
+}
+
+export function registerMessages(
+  app: FastifyInstance,
+  { connection: { db }, ackTokenSecret }: Pick<AppOptions, "connection" | "ackTokenSecret">,
+): void {
+  const readCursor = (context: TokenContext, cursor: string): MessagePosition => {
+    const position = readToken(ackTokenSecret, context, cursor) as [number, string] | undefined;
+    if (!position) throw new ApiError("invalid_request");
+    return { receivedAt: new Date(position[0]), id: position[1] };
+  };
+
+  app.get<{ Querystring: ListQuery }>(
+    "/api/messages",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            accountId: { type: "string", format: "uuid" },
+            unread: { type: "boolean" },
+            q: { type: "string", minLength: 1, maxLength: 200 },
+            cursor: { type: "string", minLength: 1, maxLength: 1_024 },
+            limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const { accountId, unread, q, cursor, limit } = request.query;
+      // The limit is not here, so a client can change the size of the next page.
+      const context = ["cursor", ownerId, accountId ?? null, unread ?? null, q ?? null] as const;
+      const after = cursor === undefined ? undefined : readCursor(context, cursor);
+
+      const page = await listMessages(db, ownerId, { accountId, unread, text: q, after, limit });
+      if (!page) throw new ApiError("not_found");
+      const accounts = new Map(page.accounts.map(({ account }) => [account.id, account]));
+      return {
+        messages: page.messages.flatMap((message) => {
+          const account = accounts.get(message.account_id);
+          return account ? [toMessage(message, account)] : [];
+        }),
+        nextCursor:
+          page.next &&
+          createToken(ackTokenSecret, context, [page.next.receivedAt.getTime(), page.next.id]),
+        accounts: page.accounts.map(({ account, newCount }) => ({
+          accountId: account.id,
+          newCount,
+          publicationToken: createPublicationToken(ackTokenSecret, account),
+        })),
+      };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/api/messages/:id",
+    { schema: { params: ID_PARAMS } },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const message = await findMessage(db, ownerId, request.params.id);
+      const account = message && (await findAccount(db, ownerId, message.account_id));
+      if (!account || account.lifecycle_state === "deleting") throw new ApiError("not_found");
+      return toMessage(message, account);
+    },
+  );
+}

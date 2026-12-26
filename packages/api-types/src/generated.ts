@@ -142,7 +142,7 @@ export interface Operations {
       accountId?: string;
       /** Without this value, the list has read and unread messages. */
       unread?: boolean;
-      /** Search text for the sender, the recipients and the subject. */
+      /** Finds messages that have all these words in the sender, the recipients or the subject. Each word must be complete. Small and capital letters are equal. */
       q?: string;
       /** The `nextCursor` of the last page. Other filters with it give a 400. */
       cursor?: string;

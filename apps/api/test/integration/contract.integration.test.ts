@@ -8,7 +8,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
 import { buildApp, hashPassword } from "../../src/index.js";
-import { ORIGIN, PASSWORD, testOptions } from "./test-app.js";
+import { ORIGIN, PASSWORD, addMail, testAccount, testMessage, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 
@@ -20,12 +20,17 @@ describe("API contract (docs/api/openapi.yaml)", () => {
   const existing = operations.filter(({ isPlanned }) => !isPlanned);
   let connection: DatabaseConnection;
   let app: App;
+  let messageId: string;
 
   beforeAll(async () => {
     connection = await connectDatabase(mongoUri, "inboxrove_contract_integration_test");
     await connection.db.dropDatabase();
     await migrateDatabase(connection.db);
-    await provisionLocalOwner(connection, await hashPassword(PASSWORD));
+    const { ownerId } = await provisionLocalOwner(connection, await hashPassword(PASSWORD));
+    const account = testAccount(ownerId);
+    const message = testMessage(account);
+    messageId = message.id;
+    await addMail(connection, account, [message]);
     app = await buildApp(testOptions(connection));
   });
 
@@ -62,6 +67,7 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     const headers = { origin: ORIGIN, cookie, "x-csrf-token": csrfToken };
 
     const addObjectFor = async (path: string): Promise<string> => {
+      if (path === "/api/messages/{id}") return messageId;
       if (!path.startsWith("/api/accounts/")) throw new Error(`Add a test object for ${path}`);
       const setup = existing.find(({ id }) => id === "createAccount")?.requestExample as object;
       const url = "/api/accounts";

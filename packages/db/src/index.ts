@@ -11,6 +11,12 @@ export {
   type ReconcileResult,
 } from "./backup.js";
 export {
+  listMessages,
+  type MessagePage,
+  type MessagePosition,
+  type MessageQuery,
+} from "./message-list.js";
+export {
   createImapAccount,
   listAccounts,
   updateAccount,

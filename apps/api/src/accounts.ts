@@ -30,7 +30,7 @@ const oneLine = (maxLength: number) => ({
   maxLength,
   pattern: "^[^\\u0000-\\u001f\\u007f]+$",
 });
-const ID_PARAMS = {
+export const ID_PARAMS = {
   type: "object",
   required: ["id"],
   properties: { id: { type: "string", format: "uuid" } },

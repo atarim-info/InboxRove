@@ -300,7 +300,6 @@ paths:
     get:
       operationId: listMessages
       summary: Lists messages, the newest first.
-      x-planned: true
       parameters:
         - name: accountId
           in: query
@@ -311,7 +310,9 @@ paths:
           schema: { type: boolean }
         - name: q
           in: query
-          description: Search text for the sender, the recipients and the subject.
+          description: >-
+            Finds messages that have all these words in the sender, the recipients or the subject.
+            Each word must be complete. Small and capital letters are equal.
           schema: { type: string, minLength: 1, maxLength: 200 }
         - name: cursor
           in: query
@@ -389,7 +390,6 @@ paths:
     get:
       operationId: getMessage
       summary: Returns one message. It does not mark the message as read at the provider.
-      x-planned: true
       responses:
         "200":
           description: The message.

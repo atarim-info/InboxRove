@@ -1,9 +1,15 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLogger } from "@inboxrove/core";
 import { DestinationPolicy } from "@inboxrove/connector-imap";
-import type { DatabaseConnection } from "@inboxrove/db";
+import {
+  COLLECTIONS,
+  decodeInt64,
+  type DatabaseConnection,
+  type MailAccountDoc,
+  type MailMessageDoc,
+} from "@inboxrove/db";
 import type { FastifyInstance } from "fastify";
 import { SESSION_COOKIE, type AppOptions } from "../../src/index.js";
 
@@ -24,6 +30,7 @@ export function testOptions(
     destinations: new DestinationPolicy({ allowedHosts: [ALLOWED_HOST] }),
     deletionLedgerPath: join(tmpdir(), `inboxrove-ledger-${randomBytes(8).toString("hex")}.json`),
     sessionSecret: "s".repeat(32),
+    ackTokenSecret: "a".repeat(32),
     allowedOrigins: [ORIGIN],
     logger: createLogger({ destination: { write: () => undefined } }),
     ...overrides,
@@ -43,4 +50,53 @@ export async function signIn(app: FastifyInstance): Promise<Record<string, strin
     "x-csrf-token": response.json<{ csrfToken: string }>().csrfToken,
     cookie: `${SESSION_COOKIE}=${response.cookies[0]?.value}`,
   };
+}
+
+type Fields<T> = Partial<Omit<T, "owner_id">>;
+
+export function testAccount(ownerId: string, fields: Fields<MailAccountDoc> = {}): MailAccountDoc {
+  return {
+    id: randomUUID(),
+    owner_id: ownerId,
+    connector_kind: "imap",
+    label: "Fixture",
+    lifecycle_state: "active",
+    generation: 1,
+    fence_revision: 0,
+    sync_sequence: decodeInt64("1"),
+    ack_sequence: decodeInt64("0"),
+    created_at: new Date(),
+    ...fields,
+  };
+}
+
+export function testMessage(
+  { id: accountId, owner_id }: MailAccountDoc,
+  fields: Fields<MailMessageDoc> = {},
+): MailMessageDoc {
+  const id = randomUUID();
+  return {
+    id,
+    owner_id,
+    account_id: accountId,
+    source_epoch: "1",
+    source_key: id,
+    received_at: new Date(),
+    first_observed_at: new Date(),
+    from: "sender@example.test",
+    to: "alice@example.test",
+    subject: "Fixture",
+    unread: true,
+    first_seen_sequence: decodeInt64("1"),
+    ...fields,
+  };
+}
+
+export async function addMail(
+  { db }: Pick<DatabaseConnection, "db">,
+  account: MailAccountDoc,
+  messages: readonly MailMessageDoc[],
+): Promise<void> {
+  await db.collection<MailAccountDoc>(COLLECTIONS.mailAccount).insertOne(account);
+  await db.collection<MailMessageDoc>(COLLECTIONS.mailMessage).insertMany([...messages]);
 }
