@@ -9,7 +9,7 @@ import {
   ScanReplacedError,
   StageFullError,
   claimDueAccount,
-  clearStage,
+  commitCursor,
   migrateDatabase,
   readCheckpoint,
   readStagedPages,
@@ -273,20 +273,26 @@ describe("Staging", () => {
     expect(await stageCount()).toBe(MAX_STAGE_PAGES);
   });
 
-  it("clears the staging data in the transaction of the caller", async () => {
+  it("commits the cursor in the transaction of the caller, and clears the staging data", async () => {
     const lease = await claim();
-    await stagePages(lease, await begin(lease), 10);
+    const scan = await stagePages(lease, await begin(lease), 10);
     const failure = new Error("stop");
     await expect(
       withDbTransaction(client, async (session) => {
-        await clearStage(db, session, lease);
+        await commitCursor(db, session, lease, scan, "cursor-end");
         throw failure;
       }),
     ).rejects.toBe(failure);
     expect(await stageCount()).toBe(10);
 
-    await withDbTransaction(client, (session) => clearStage(db, session, lease));
+    await withDbTransaction(client, (session) =>
+      commitCursor(db, session, lease, scan, "cursor-end"),
+    );
     expect(await stageCount()).toBe(0);
-    expect((await readCheckpoint(db, lease))?.scan).toBeNull();
+    expect(await readCheckpoint(db, lease)).toEqual({
+      cursor: "cursor-end",
+      sourceEpoch: EPOCH,
+      scan: null,
+    });
   });
 });

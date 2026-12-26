@@ -13,6 +13,8 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly ack_sequence: Long;
   readonly next_due_at?: Date | null;
   readonly last_success_at?: Date | null;
+  /** True when the window has more messages than InboxRove keeps. */
+  readonly is_truncated?: boolean;
   readonly lease_id?: string | null;
   readonly lease_expires_at?: Date | null;
 }
@@ -28,6 +30,9 @@ export interface MailMessageDoc extends OwnedDoc {
   readonly to: string;
   readonly subject: string;
   readonly snippet?: string;
+  readonly date_is_fallback?: boolean;
+  readonly message_id?: string;
+  readonly external_url?: string;
   readonly unread: boolean;
   readonly first_seen_sequence: Long;
 }

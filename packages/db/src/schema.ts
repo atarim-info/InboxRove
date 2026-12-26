@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -92,6 +92,7 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           ack_sequence: { bsonType: "long" },
           next_due_at: { bsonType: ["date", "null"] },
           last_success_at: { bsonType: ["date", "null"] },
+          is_truncated: { bsonType: "bool" },
           lease_id: { bsonType: ["string", "null"] },
           lease_expires_at: { bsonType: ["date", "null"] },
         },
@@ -159,6 +160,9 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           to: { bsonType: "string" },
           subject: { bsonType: "string" },
           snippet: { bsonType: "string" },
+          date_is_fallback: { bsonType: "bool" },
+          message_id: { bsonType: "string" },
+          external_url: { bsonType: "string" },
           unread: { bsonType: "bool" },
           first_seen_sequence: { bsonType: "long" },
         },
