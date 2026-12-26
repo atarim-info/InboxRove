@@ -13,6 +13,8 @@ export type LifecycleResult =
   /** The caller saw an older state of the account. */
   | { readonly status: "stale_generation" };
 
+type LabelChange = Partial<Pick<MailAccountDoc, "label">>;
+
 type Connection = Pick<DatabaseConnection, "client" | "db">;
 
 interface AccountDataDoc extends OwnedDoc {
@@ -32,6 +34,7 @@ const NO_LEASE = { lease_id: null, lease_expires_at: null };
 const accounts = (db: Db, ownerId: string) =>
   ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId);
 
+/** Changes the account only if it has this state and this generation. */
 async function changeState(
   db: Db,
   ownerId: string,
@@ -60,8 +63,10 @@ export function pauseAccount(
   ownerId: string,
   accountId: string,
   generation: number,
+  changes: LabelChange = {},
 ): Promise<LifecycleResult> {
   return changeState(db, ownerId, accountId, generation, "active", {
+    ...changes,
     lifecycle_state: "paused",
     next_due_at: null,
   });
@@ -74,8 +79,10 @@ export function resumeAccount(
   accountId: string,
   generation: number,
   now: Date,
+  changes: LabelChange = {},
 ): Promise<LifecycleResult> {
   return changeState(db, ownerId, accountId, generation, "paused", {
+    ...changes,
     lifecycle_state: "active",
     next_due_at: now,
   });
@@ -83,7 +90,7 @@ export function resumeAccount(
 
 /**
  * Deletes the account, its password and its mail data from InboxRove. It changes nothing at the
- * mail provider. Returns false if the owner has no such account.
+ * mail provider. Returns false if the owner never had such an account.
  *
  * It is complete only when the function returns. If a step fails, the account stays in the state
  * `deleting` without a password, and a second call continues.
@@ -106,7 +113,7 @@ export async function disconnectAccount(
     await deleteAccountData(db, ownerId, accountId, COLLECTIONS.mailCredential, session);
     return matchedCount > 0;
   });
-  if (!exists) return false;
+  if (!exists) return wasDeleted(db, ownerId, accountId);
 
   // The ledger comes before the deletion. A later restore of a backup then also deletes the
   // account, even if this process stops here.
@@ -127,6 +134,12 @@ export async function finishDisconnects(
     await disconnectAccount(connection, ledgerPath, ownerId, accountId);
   }
   return unfinished.length;
+}
+
+/** The ledger lets a repeated request get the same answer as the first one. */
+async function wasDeleted(db: Db, ownerId: string, accountId: string): Promise<boolean> {
+  const ledger = ownerCollection<AccountDataDoc>(db, COLLECTIONS.deletionLedger, ownerId);
+  return (await ledger.findOne({ account_id: accountId })) !== null;
 }
 
 async function deleteAccountData(

@@ -87,7 +87,6 @@ paths:
     get:
       operationId: listAccounts
       summary: Lists the mail accounts. It never returns a secret or a sync cursor.
-      x-planned: true
       responses:
         "200":
           description: All accounts of the owner.
@@ -127,7 +126,6 @@ paths:
     post:
       operationId: createAccount
       summary: Adds an account. The server stores the password encrypted and never returns it.
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -167,7 +165,6 @@ paths:
     patch:
       operationId: updateAccount
       summary: Changes the label, or pauses and resumes the account.
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -209,7 +206,6 @@ paths:
       operationId: disconnectAccount
       summary: Deletes the account, its password and its mail data from InboxRove only.
       description: The mailbox at the provider does not change. To repeat the request is safe.
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
@@ -483,6 +479,7 @@ components:
     ErrorCode:
       enum:
         - invalid_request
+        - host_not_allowed
         - unauthenticated
         - invalid_credentials
         - csrf_rejected
@@ -580,7 +577,9 @@ components:
             password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
         - type: object
           title: GmailSetup
-          description: After this request, the client must call `authorizeAccount`.
+          description: >-
+            After this request, the client must call `authorizeAccount`. The server does not
+            support it yet and answers with a 400.
           additionalProperties: false
           required: [connectorKind, label]
           properties:

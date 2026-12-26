@@ -1,4 +1,4 @@
-import type { Db } from "mongodb";
+import type { ClientSession, Db } from "mongodb";
 import type { DatabaseConnection } from "./connection.js";
 import type { MailAccountDoc } from "./mail.js";
 import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
@@ -41,20 +41,31 @@ export async function saveCredential(
     if (account.matchedCount === 0) {
       return false;
     }
-    await ownerCollection<MailCredentialDoc>(db, COLLECTIONS.mailCredential, ownerId).updateOne(
-      { account_id: accountId },
-      {
-        $set: {
-          key_version: credential.keyVersion,
-          nonce: credential.nonce,
-          ciphertext: credential.ciphertext,
-          updated_at: new Date(),
-        },
-      },
-      { upsert: true, session },
-    );
+    await writeCredential(db, session, ownerId, accountId, credential);
     return true;
   });
+}
+
+/** The caller must check the account in the same transaction. */
+export async function writeCredential(
+  db: Db,
+  session: ClientSession,
+  ownerId: string,
+  accountId: string,
+  credential: StoredCredential,
+): Promise<void> {
+  await ownerCollection<MailCredentialDoc>(db, COLLECTIONS.mailCredential, ownerId).updateOne(
+    { account_id: accountId },
+    {
+      $set: {
+        key_version: credential.keyVersion,
+        nonce: credential.nonce,
+        ciphertext: credential.ciphertext,
+        updated_at: new Date(),
+      },
+    },
+    { upsert: true, session },
+  );
 }
 
 export async function findCredential(

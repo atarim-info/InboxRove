@@ -203,7 +203,10 @@ describe("The lifecycle of an account during a sync", () => {
     expect(
       await connection.db.collection(COLLECTIONS.deletionLedger).distinct("account_id"),
     ).toEqual(["account"]);
-    expect(await disconnect()).toBe(false);
+    // To repeat the request is safe.
+    expect(await disconnect()).toBe(true);
+    expect(await disconnect("account", "other")).toBe(false);
+    expect(await disconnect("missing")).toBe(false);
   });
 
   it("does not delete the account of another owner", async () => {

@@ -1,5 +1,4 @@
 import process from "node:process";
-import { createLogger } from "@inboxrove/core";
 import {
   connectDatabase,
   migrateDatabase,
@@ -9,10 +8,9 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
 import { buildApp, hashPassword } from "../../src/index.js";
+import { ORIGIN, PASSWORD, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
-const ORIGIN = "http://localhost:3000";
-const PASSWORD = "fixture-password-1";
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Response = Awaited<ReturnType<App["inject"]>>;
@@ -28,12 +26,7 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     await connection.db.dropDatabase();
     await migrateDatabase(connection.db);
     await provisionLocalOwner(connection, await hashPassword(PASSWORD));
-    app = await buildApp({
-      db: connection.db,
-      sessionSecret: "s".repeat(32),
-      allowedOrigins: [ORIGIN],
-      logger: createLogger({ destination: { write: () => undefined } }),
-    });
+    app = await buildApp(testOptions(connection));
   });
 
   afterAll(async () => {
@@ -68,6 +61,13 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     const cookie = String(login.headers["set-cookie"]).split(";")[0] ?? "";
     const headers = { origin: ORIGIN, cookie, "x-csrf-token": csrfToken };
 
+    const addObjectFor = async (path: string): Promise<string> => {
+      if (!path.startsWith("/api/accounts/")) throw new Error(`Add a test object for ${path}`);
+      const setup = existing.find(({ id }) => id === "createAccount")?.requestExample as object;
+      const url = "/api/accounts";
+      const created = await app.inject({ method: "POST", url, headers, payload: setup });
+      return created.json<{ id: string }>().id;
+    };
     const results = new Map<string, Response[]>([
       ["login", [login, await app.inject({ method: "POST", url: "/api/auth/login" })]],
     ]);
@@ -77,8 +77,10 @@ describe("API contract (docs/api/openapi.yaml)", () => {
       ...others,
       ...existing.filter((operation) => operation.id === "logout"),
     ]) {
-      if (path.includes("{")) throw new Error(`Add a test object for ${path}`);
-      const request = { method: method as "GET", url: path, payload: requestExample as object };
+      // Each operation gets a new object, so the order of the operations is not important.
+      const url = path.includes("{") ? path.replace("{id}", await addObjectFor(path)) : path;
+      const payload = requestExample as object | undefined;
+      const request = { method: method as "GET", url, ...(payload && { payload }) };
       const refused = await app.inject(request);
       results.set(id, [await app.inject({ ...request, headers }), refused]);
     }

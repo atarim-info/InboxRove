@@ -3,15 +3,24 @@ import type { Db, Long, WithId } from "mongodb";
 import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
 import { COLLECTIONS } from "./schema.js";
 
+/** The settings of an IMAP account. The password is only in `mail_credential`. */
+export interface ImapConfig {
+  readonly host: string;
+  readonly port: number;
+  readonly username: string;
+}
+
 export interface MailAccountDoc extends OwnedDoc {
   readonly id: string;
   readonly connector_kind: "imap" | "gmail";
+  readonly imap_config?: ImapConfig;
   readonly label: string;
   readonly lifecycle_state: "active" | "paused" | "reauthorization_required" | "deleting";
   readonly generation: number;
   readonly fence_revision: number;
   readonly sync_sequence: Long;
   readonly ack_sequence: Long;
+  readonly created_at?: Date;
   readonly next_due_at?: Date | null;
   readonly last_success_at?: Date | null;
   /** Why the last pass failed, or null after a complete pass. */

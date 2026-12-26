@@ -1,0 +1,162 @@
+import { randomUUID } from "node:crypto";
+import type { Account, AccountSetup } from "@inboxrove/api-types";
+import {
+  MESSAGE_LIMIT,
+  WINDOW_DAYS,
+  createImapAccount,
+  describeHealth,
+  disconnectAccount,
+  listAccounts,
+  updateAccount,
+  type MailAccountDoc,
+} from "@inboxrove/db";
+import { encryptSecret } from "@inboxrove/vault";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { AppOptions } from "./app.js";
+import { ApiError } from "./errors.js";
+
+type AccountOptions = Pick<
+  AppOptions,
+  "connection" | "readKeys" | "destinations" | "deletionLedgerPath" | "logger"
+> & { readonly now: () => Date };
+
+type ImapSetup = Extract<AccountSetup, { connectorKind: "imap" }>;
+
+const LABEL = { type: "string", minLength: 1, maxLength: 100, pattern: "\\S" };
+/** A control character could change the IMAP command that has this text. */
+const oneLine = (maxLength: number) => ({
+  type: "string",
+  minLength: 1,
+  maxLength,
+  pattern: "^[^\\u0000-\\u001f\\u007f]+$",
+});
+const ID_PARAMS = {
+  type: "object",
+  required: ["id"],
+  properties: { id: { type: "string", format: "uuid" } },
+};
+
+export function ownerIdOf(request: FastifyRequest): string {
+  if (!request.ownerSession) throw new ApiError("unauthenticated");
+  return request.ownerSession.ownerId;
+}
+
+function toAccount(doc: MailAccountDoc, now: Date): Account {
+  return {
+    id: doc.id,
+    label: doc.label,
+    connectorKind: doc.connector_kind,
+    lifecycleState: doc.lifecycle_state,
+    generation: doc.generation,
+    health: describeHealth(doc, now),
+    lastSuccessAt: doc.last_success_at?.toISOString() ?? null,
+    nextDueAt: doc.next_due_at?.toISOString() ?? null,
+    coverage: {
+      days: WINDOW_DAYS,
+      maxMessages: MESSAGE_LIMIT,
+      isTruncated: doc.is_truncated ?? false,
+    },
+    capabilities: { hasSnippet: true, hasExternalUrl: false },
+  };
+}
+
+export function registerAccounts(app: FastifyInstance, options: AccountOptions): void {
+  const { connection, readKeys, destinations, deletionLedgerPath, logger, now } = options;
+  const { db } = connection;
+
+  app.get("/api/accounts", async (request) => {
+    const accounts = await listAccounts(db, ownerIdOf(request));
+    return { accounts: accounts.map((account) => toAccount(account, now())) };
+  });
+
+  app.post<{ Body: ImapSetup }>(
+    "/api/accounts",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["connectorKind", "label", "host", "port", "username", "password"],
+          properties: {
+            // The Gmail connector does not exist yet.
+            connectorKind: { const: "imap" },
+            label: LABEL,
+            host: oneLine(253),
+            port: { type: "integer", minimum: 1, maximum: 65_535 },
+            username: oneLine(320),
+            password: oneLine(1_024),
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const ownerId = ownerIdOf(request);
+      const { label, port, username, password } = request.body;
+      const host = request.body.host.trim().toLowerCase();
+      try {
+        destinations.checkHost(host);
+      } catch {
+        throw new ApiError("host_not_allowed");
+      }
+      const id = randomUUID();
+      const credential = encryptSecret(readKeys(), password, { ownerId, accountId: id });
+      const account = await createImapAccount(
+        connection,
+        ownerId,
+        { id, label: label.trim(), config: { host, port, username }, credential },
+        now(),
+      );
+      logger.info({ requestId: request.id, accountId: id }, "Account added");
+      return reply.code(201).send(toAccount(account, now()));
+    },
+  );
+
+  app.patch<{
+    Params: { id: string };
+    Body: { generation: number; label?: string; paused?: boolean };
+  }>(
+    "/api/accounts/:id",
+    {
+      schema: {
+        params: ID_PARAMS,
+        body: {
+          type: "object",
+          required: ["generation"],
+          anyOf: [{ required: ["label"] }, { required: ["paused"] }],
+          properties: {
+            generation: { type: "integer", minimum: 1 },
+            label: LABEL,
+            paused: { type: "boolean" },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const { generation, label, paused } = request.body;
+      const { id } = request.params;
+      const result = await updateAccount(
+        db,
+        ownerIdOf(request),
+        id,
+        generation,
+        { label: label?.trim(), paused },
+        now(),
+      );
+      if (result.status !== "ok") throw new ApiError(result.status);
+      logger.info({ requestId: request.id, accountId: id, paused }, "Account changed");
+      return toAccount(result.account, now());
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/accounts/:id",
+    { schema: { params: ID_PARAMS } },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!(await disconnectAccount(connection, deletionLedgerPath, ownerIdOf(request), id))) {
+        throw new ApiError("not_found");
+      }
+      logger.info({ requestId: request.id, accountId: id }, "Account disconnected");
+      return reply.code(204).send();
+    },
+  );
+}

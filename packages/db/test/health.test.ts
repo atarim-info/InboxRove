@@ -6,7 +6,7 @@ const minutesAgo = (minutes: number): Date => new Date(NOW.getTime() - minutes *
 
 describe("describeHealth", () => {
   it.each([
-    ["before the first pass", {}, { status: "syncing", code: null, isStale: true }],
+    ["before the first pass", {}, { status: "syncing", code: null, isStale: false }],
     [
       "after a pass",
       { last_success_at: minutesAgo(5), health_code: null },

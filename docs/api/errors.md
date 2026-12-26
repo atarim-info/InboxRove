@@ -20,17 +20,18 @@ An error never contains a stack trace, a database error or the text of a mail pr
 
 ## Codes
 
-| Status | Code                  | Retry | Meaning                                                                          |
-| ------ | --------------------- | ----- | -------------------------------------------------------------------------------- |
-| `400`  | `invalid_request`     | No    | The address, a header or the body is not valid.                                  |
-| `401`  | `unauthenticated`     | No    | The session is missing, expired or signed out.                                   |
-| `401`  | `invalid_credentials` | No    | The password is wrong, or no owner exists.                                       |
-| `403`  | `csrf_rejected`       | No    | The origin or the CSRF token is wrong.                                           |
-| `404`  | `not_found`           | No    | The object is missing, or it belongs to another owner. The response is the same. |
-| `409`  | `stale_generation`    | No    | The account changed after the client loaded it. Load it again.                   |
-| `429`  | `rate_limited`        | Yes   | Too many requests. Wait for the number of seconds in the `Retry-After` header.   |
-| `500`  | `internal_error`      | No    | An error in InboxRove. Look for the `requestId` in the server log.               |
-| `503`  | `service_unavailable` | Yes   | The API cannot reach the database. Try again later.                              |
+| Status | Code                  | Retry | Meaning                                                                                                                 |
+| ------ | --------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `invalid_request`     | No    | The address, a header or the body is not valid.                                                                         |
+| `400`  | `host_not_allowed`    | No    | The mail server is not on the permitted list. See [Permitted mail servers](../configuration.md#permitted-mail-servers). |
+| `401`  | `unauthenticated`     | No    | The session is missing, expired or signed out.                                                                          |
+| `401`  | `invalid_credentials` | No    | The password is wrong, or no owner exists.                                                                              |
+| `403`  | `csrf_rejected`       | No    | The origin or the CSRF token is wrong.                                                                                  |
+| `404`  | `not_found`           | No    | The object is missing, or it belongs to another owner. The response is the same.                                        |
+| `409`  | `stale_generation`    | No    | The account changed after the client loaded it. Load it again.                                                          |
+| `429`  | `rate_limited`        | Yes   | Too many requests. Wait for the number of seconds in the `Retry-After` header.                                          |
+| `500`  | `internal_error`      | No    | An error in InboxRove. Look for the `requestId` in the server log.                                                      |
+| `503`  | `service_unavailable` | Yes   | The API cannot reach the database. Try again later.                                                                     |
 
 ## Add an error
 

@@ -44,6 +44,12 @@ importers:
       '@fastify/rate-limit':
         specifier: 11.3.1
         version: 11.3.1
+      '@inboxrove/api-types':
+        specifier: workspace:*
+        version: link:../../packages/api-types
+      '@inboxrove/connector-imap':
+        specifier: workspace:*
+        version: link:../../packages/connector-imap
       '@inboxrove/core':
         specifier: workspace:*
         version: link:../../packages/core
