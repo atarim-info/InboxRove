@@ -111,6 +111,7 @@ export function MonitorPage({
 
   return (
     <Shell
+      title="Messages"
       signOut={signOut}
       error={actionError ?? error}
       actions={
@@ -166,6 +167,7 @@ export function MonitorPage({
           className="flex min-h-0 min-w-0 flex-1 flex-col"
           style={{ "--details": `${detailsHeight}%` } as React.CSSProperties}
         >
+          <h1 className="sr-only">Messages</h1>
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
             <input
               type="search"

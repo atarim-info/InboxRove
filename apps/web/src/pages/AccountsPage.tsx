@@ -23,7 +23,7 @@ export function AccountsPage({
   useCheckPoll(accounts ?? undefined, refreshNow);
 
   return (
-    <Shell signOut={signOut} error={error}>
+    <Shell title="Accounts" signOut={signOut} error={error}>
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 overflow-y-auto p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-semibold">Accounts</h1>

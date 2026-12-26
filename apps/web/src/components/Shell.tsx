@@ -5,11 +5,14 @@ import { Button, ErrorNote } from "./controls.js";
 
 /** The top bar and the error line that all pages have. */
 export function Shell({
+  title,
   signOut,
   error,
   actions,
   children,
 }: {
+  /** The name of the page, for the browser tab and for screen readers. */
+  readonly title: string;
   readonly signOut: () => Promise<void>;
   /** The error of the page, or null. */
   readonly error: unknown;
@@ -20,6 +23,7 @@ export function Shell({
   const shownError = signOutError ?? error;
   return (
     <div className="flex h-dvh flex-col">
+      <title>{`${title} – InboxRove`}</title>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sidebar px-3 py-2">
         <Link to="/" className="font-semibold">
           InboxRove
