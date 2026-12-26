@@ -61,10 +61,11 @@ If the provider asks for a longer time, InboxRove waits that long, but 24 hours 
 
 ## Pause, resume and disconnect
 
-Each account has a generation number. Pause, resume and disconnect increase it. A job works only for the generation that it started with, so a running job cannot publish after one of these steps.
+Each account has a generation number. Pause, resume, a new password and disconnect increase it. A job works only for the generation that it started with, so a running job cannot publish after one of these steps.
 
 - **Pause** stops the sync. The messages stay in the list, and the API marks them as stale after 15 minutes.
 - **Resume** continues at the last published position. Mail that arrived during the pause counts as new.
+- **New password** stores the password and starts the sync at the last published position. The messages stay. The user name can change only before the first complete pass, because another user name can be another mailbox.
 - **Disconnect** deletes the account from InboxRove. It changes nothing at the mail provider.
 
 A disconnect has these steps:

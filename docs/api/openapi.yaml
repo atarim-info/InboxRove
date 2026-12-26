@@ -226,6 +226,53 @@ paths:
         "204": { description: The deletion is complete. }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/accounts/{id}/reconnect:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: reconnectAccount
+      summary: Stores a new password and starts the account again. The messages stay in the list.
+      description: |
+        The server stores the password encrypted and never returns it. A paused account becomes
+        active. The user name can change only before the first complete check, because another
+        user name can be another mailbox. After that, another user name gives a 400.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [generation, password]
+              properties:
+                generation:
+                  type: integer
+                  minimum: 1
+                  description: The value from the last read. An old value gives a 409.
+                username: { type: string, minLength: 1, maxLength: 320 }
+                password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
+            example: { generation: 1, password: example-new-password }
+      responses:
+        "200":
+          description: The account is due now. Its health shows later if the connection works.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+              example:
+                id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                label: Personal mail
+                connectorKind: imap
+                lifecycleState: active
+                generation: 2
+                health: { status: healthy, code: null, isStale: false }
+                lastSuccessAt: "2026-11-10T12:00:00.000Z"
+                nextDueAt: "2026-11-10T12:03:00.000Z"
+                coverage: { days: 30, maxMessages: 1000, isTruncated: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/accounts/{id}/authorize:
     parameters:
       - $ref: "#/components/parameters/Id"

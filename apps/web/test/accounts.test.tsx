@@ -132,6 +132,41 @@ describe("Accounts page", () => {
     expect(calls.map(({ call }) => call)).toEqual(["DELETE /api/accounts/account-1"]);
   });
 
+  it("sends a new password and the correct user name after a refused sign-in", async () => {
+    accounts = [
+      {
+        ...account,
+        lifecycleState: "reauthorization_required",
+        health: { status: "failed", code: "auth_failed", isStale: true },
+        lastSuccessAt: null,
+        nextDueAt: null,
+      },
+    ];
+    open();
+    await click("New password");
+    await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
+    await userEvent.type(screen.getByLabelText(/^Mail address or user name/), " a@example.test ");
+    accounts = [account];
+    await click("Save and connect");
+    await waitFor(() => expect(screen.queryByLabelText("New app password")).toBeNull());
+    expect(calls).toEqual([
+      {
+        call: "POST /api/accounts/account-1/reconnect",
+        body: { generation: 4, password: "fake-password", username: "a@example.test" },
+      },
+    ]);
+  });
+
+  it("does not ask for the user name of an account that has mail", async () => {
+    open();
+    await click("New password");
+    expect(screen.queryByLabelText(/^Mail address or user name/)).toBeNull();
+    await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
+    await click("Save and connect");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toEqual({ generation: 4, password: "fake-password" });
+  });
+
   it("explains a refused change", async () => {
     answer = () => refuse(409, "stale_generation");
     open();

@@ -7,6 +7,7 @@ import {
   describeHealth,
   disconnectAccount,
   listAccounts,
+  reconnectImapAccount,
   updateAccount,
   type MailAccountDoc,
 } from "@inboxrove/db";
@@ -143,6 +144,45 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
       );
       if (result.status !== "ok") throw new ApiError(result.status);
       logger.info({ requestId: request.id, accountId: id, paused }, "Account changed");
+      return toAccount(result.account, now());
+    },
+  );
+
+  app.post<{
+    Params: { id: string };
+    Body: { generation: number; username?: string; password: string };
+  }>(
+    "/api/accounts/:id/reconnect",
+    {
+      schema: {
+        params: ID_PARAMS,
+        body: {
+          type: "object",
+          required: ["generation", "password"],
+          properties: {
+            generation: { type: "integer", minimum: 1 },
+            username: oneLine(320),
+            password: oneLine(1_024),
+          },
+        },
+      },
+    },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const { id } = request.params;
+      const { generation, username, password } = request.body;
+      const credential = encryptSecret(readKeys(), password, { ownerId, accountId: id });
+      const result = await reconnectImapAccount(
+        connection,
+        ownerId,
+        id,
+        generation,
+        { credential, username },
+        now(),
+      );
+      if (result.status === "username_locked") throw new ApiError("invalid_request");
+      if (result.status !== "ok") throw new ApiError(result.status);
+      logger.info({ requestId: request.id, accountId: id }, "Account has a new password");
       return toAccount(result.account, now());
     },
   );
