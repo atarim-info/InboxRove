@@ -20,6 +20,8 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly fence_revision: number;
   readonly sync_sequence: Long;
   readonly ack_sequence: Long;
+  /** The last sequence that a new-mail alert covers. */
+  readonly alerted_sequence?: Long;
   readonly created_at?: Date;
   /** The end of the last pause. */
   readonly resumed_at?: Date;

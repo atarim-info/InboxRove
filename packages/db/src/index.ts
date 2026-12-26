@@ -18,6 +18,7 @@ export {
   openStoppedAlert,
   type WatchedAccount,
 } from "./stopped-alert.js";
+export { claimNewMailAlert } from "./new-mail-alert.js";
 export { requestRefresh, type RefreshResult } from "./refresh.js";
 export {
   listMessages,

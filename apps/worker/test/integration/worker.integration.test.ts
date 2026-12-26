@@ -12,11 +12,12 @@ import {
   requestRefresh,
   type DatabaseConnection,
 } from "@inboxrove/db";
+import type { Alert } from "@inboxrove/notify";
 import { encryptSecret } from "@inboxrove/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DestinationPolicy } from "../../../../packages/connector-imap/src/index.js";
 import { ImapTestServer } from "../../../../packages/test-kit/src/index.js";
-import { startWorker, type RunningWorker } from "../../src/worker.js";
+import { startWorker, type AlertOptions, type RunningWorker } from "../../src/worker.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 const USER = "owner@example.test";
@@ -37,8 +38,9 @@ describe("Worker process", () => {
   let worker: RunningWorker | undefined;
   let logs: string[];
 
-  const start = () => {
+  const start = (alerts?: AlertOptions) => {
     worker = startWorker({
+      alerts,
       connection,
       readKeys: () => KEYS,
       logger: createLogger({ destination: { write: (line: string) => void logs.push(line) } }),
@@ -121,6 +123,37 @@ describe("Worker process", () => {
     const text = logs.join("\n");
     expect(text).toContain("Sync failed");
     for (const secret of [PASSWORD, "wrong-password", USER]) expect(text).not.toContain(secret);
+  });
+
+  it("sends one alert for new mail, and none for the first check", async () => {
+    const sent: Alert[] = [];
+    server.deliver([mail("First")]);
+    await addAccount("good", PASSWORD);
+    start({
+      hasNewMailAlerts: true,
+      stoppedAfterMs: 0,
+      quietMs: 0,
+      notifier: {
+        send: async (alert) => {
+          sent.push(alert);
+          throw new Error("The alert server does not work");
+        },
+      },
+    });
+    await waitFor(async () => expect(await subjects()).toHaveLength(1));
+    const refresh = () =>
+      waitFor(async () =>
+        expect(await requestRefresh(connection.db, OWNER, "good", new Date())).toBe("scheduled"),
+      );
+    await refresh();
+    server.deliver([mail("Second"), mail("Third")]);
+    await refresh();
+    await waitFor(async () => expect(await subjects()).toHaveLength(3));
+    // The alert failed, but the sync continues, and the alert does not come again.
+    await refresh();
+    await refresh();
+    expect(sent).toEqual([{ type: "new_mail", accountCount: 1, messageCount: 2 }]);
+    expect(await findAccount(connection.db, OWNER, "good")).toMatchObject({ health_code: null });
   });
 
   it("stops in a short time, and gives its leases back", async () => {

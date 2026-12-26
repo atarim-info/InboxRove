@@ -19,6 +19,7 @@ function createAlerts(config: AppConfig): AlertOptions | undefined {
   });
   return {
     notifier: new NtfyNotifier({ url, topic, token, destinations }),
+    hasNewMailAlerts: config.NEW_MAIL_ALERTS === "on",
     stoppedAfterMs: config.STOPPED_ALERT_HOURS * HOUR_MS,
     quietMs: config.STOPPED_ALERT_QUIET_HOURS * HOUR_MS,
   };

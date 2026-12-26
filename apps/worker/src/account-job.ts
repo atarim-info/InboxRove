@@ -16,13 +16,15 @@ export interface AccountJobOptions extends Pick<
   /** Makes the connector with the settings and the secret of the account. */
   readonly connectorFor: (lease: AccountLease) => Promise<MailConnector>;
   readonly random?: () => number;
+  /** Runs after each complete pass. An error from it does not change the result of the pass. */
+  readonly onPublished?: (lease: AccountLease) => Promise<void>;
   /** For the log. The error can be a `ConnectorError` or a defect of the program. */
   readonly onFailure: (lease: AccountLease, error: unknown) => void;
 }
 
 /** Makes the job for the scheduler: one pass, and a later retry if the pass fails. */
 export function createAccountJob(options: AccountJobOptions): AccountJob {
-  const { connection, connectorFor, clock, random, onFailure, atCrashPoint } = options;
+  const { connection, connectorFor, clock, random, onFailure, onPublished, atCrashPoint } = options;
   return async (lease, signal) => {
     try {
       const connector = await connectorFor(lease);
@@ -31,6 +33,7 @@ export function createAccountJob(options: AccountJobOptions): AccountJob {
         lease,
         signal,
       );
+      await onPublished?.(lease);
       return undefined;
     } catch (error) {
       if (signal.aborted || isLost(error)) return undefined;
