@@ -43,6 +43,9 @@ const fakeFetch: typeof fetch = async (input, init) => {
     return new Response(null, { status: 204 });
   }
   if (call === "GET /api/accounts") return accountsAnswer();
+  if (call.startsWith("GET /api/messages")) {
+    return json(200, { messages: [], nextCursor: null, accounts: [] });
+  }
   return json(200, {
     ownerId: "owner",
     expiresAt: "2026-12-31T00:00:00.000Z",

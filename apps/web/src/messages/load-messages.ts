@@ -1,0 +1,50 @@
+import type { Message, Operations } from "@inboxrove/api-types";
+import type { ApiClient } from "../api/client.js";
+
+export interface MessageFilter {
+  /** Null for all accounts. */
+  readonly accountId: string | null;
+  readonly isUnreadOnly: boolean;
+  readonly search: string;
+}
+
+export const NO_FILTER: MessageFilter = { accountId: null, isUnreadOnly: false, search: "" };
+
+export interface LoadedMessages {
+  readonly messages: readonly Message[];
+  readonly hasMore: boolean;
+}
+
+/**
+ * Loads the first pages again on each refresh. So a message that disappeared at the provider also
+ * disappears here, and no page has old data.
+ */
+export async function loadMessages(
+  api: ApiClient,
+  { accountId, isUnreadOnly, search }: MessageFilter,
+  pageCount: number,
+  signal: AbortSignal,
+): Promise<LoadedMessages> {
+  const filter = {
+    limit: 100,
+    ...(accountId !== null && { accountId }),
+    ...(isUnreadOnly && { unread: true }),
+    ...(search !== "" && { q: search }),
+  };
+  // The ID is the key, because a message can move between two requests.
+  const messages = new Map<string, Message>();
+  let cursor: string | null = null;
+  for (let page = 0; page < pageCount && (page === 0 || cursor !== null); page += 1) {
+    const query: Operations["listMessages"]["query"] = {
+      ...filter,
+      ...(cursor !== null && { cursor }),
+    };
+    const answer: Operations["listMessages"]["response"] = await api.request("listMessages", {
+      query,
+      signal,
+    });
+    for (const message of answer.messages) messages.set(message.id, message);
+    cursor = answer.nextCursor;
+  }
+  return { messages: [...messages.values()], hasMore: cursor !== null };
+}
