@@ -9,6 +9,10 @@ export interface ScanState {
   readonly truncated: boolean;
   /** Each UID in the window, in ascending order. */
   readonly window: readonly number[];
+  /** The unread messages of the window, as the last rows showed them. */
+  readonly unread: readonly number[];
+  /** The change number of the mailbox (CONDSTORE), if the server has one. */
+  readonly modseq?: string;
   /** What the next pages must still return. */
   readonly pending: readonly number[];
   readonly removals: readonly number[];
@@ -23,6 +27,7 @@ export function encodeState(state: ScanState): string {
     version: VERSION,
     ...state,
     window: formatUids(state.window),
+    unread: formatUids(state.unread),
     pending: formatUids(state.pending),
     removals: formatUids(state.removals),
   });
@@ -32,17 +37,19 @@ export function encodeState(state: ScanState): string {
 export function decodeState(request: PageRequest): ScanState {
   try {
     const value = valueOf(request);
-    const { version, uidValidity, days, cap, truncated, window, pending, removals, isCompared } =
-      JSON.parse(value) as Record<string, unknown>;
-    if (version !== VERSION || typeof uidValidity !== "string") throw new TypeError();
+    const fields = JSON.parse(value) as Record<string, unknown>;
+    const { uidValidity, days, cap, truncated, modseq, isCompared } = fields;
+    if (fields.version !== VERSION || typeof uidValidity !== "string") throw new TypeError();
     return {
       uidValidity,
       days: Number(days),
       cap: Number(cap),
       truncated: truncated === true,
-      window: parseUids(String(window)),
-      pending: parseUids(String(pending)),
-      removals: parseUids(String(removals)),
+      window: parseUids(String(fields.window)),
+      unread: parseUids(String(fields.unread)),
+      pending: parseUids(String(fields.pending)),
+      removals: parseUids(String(fields.removals)),
+      ...(typeof modseq === "string" && { modseq }),
       // Each pass that starts at a cursor compares again.
       isCompared: request.kind !== "cursor" && isCompared === true,
     };

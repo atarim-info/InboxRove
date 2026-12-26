@@ -1,6 +1,7 @@
-import type { MailConnector } from "@inboxrove/connector-contract";
+import { ConnectorError, type MailConnector } from "@inboxrove/connector-contract";
 import {
   MESSAGE_LIMIT,
+  StageFullError,
   WINDOW_DAYS,
   publishScan,
   readCheckpoint,
@@ -24,6 +25,8 @@ export interface SyncOptions {
  * Does one complete pass for one account: reads all pages into staging, then publishes them.
  * It continues a scan that an earlier job did not finish. The owner sees the old messages
  * until the publication.
+ *
+ * If the source does not accept the position any more, it starts a silent baseline one time.
  */
 export async function syncAccount(
   options: SyncOptions,
@@ -36,11 +39,14 @@ export async function syncAccount(
   try {
     signal.throwIfAborted();
     const checkpoint = await readCheckpoint(connection.db, lease);
-    let scan = checkpoint?.scan ?? (await beginScan(options, lease, checkpoint));
-    while (scan.request) {
+    let scan: SyncScan;
+    try {
+      const start = checkpoint?.scan ?? (await beginScan(options, lease, checkpoint));
+      scan = await readPages(options, lease, start, signal);
+    } catch (error) {
+      if (!needsBaseline(error)) throw error;
       signal.throwIfAborted();
-      const page = await connector.readPage(scan.request);
-      scan = await stagePage(connection, lease, scan, page, clock.now());
+      scan = await readPages(options, lease, await beginScan(options, lease, null), signal);
     }
     signal.throwIfAborted();
     return await publishScan(connection, lease, scan, clock.now());
@@ -48,6 +54,28 @@ export async function syncAccount(
     signal.removeEventListener("abort", cancel);
     await connector.closeOrCancel();
   }
+}
+
+function needsBaseline(error: unknown): boolean {
+  return (
+    error instanceof StageFullError ||
+    (error instanceof ConnectorError && error.code === "cursor_invalid")
+  );
+}
+
+async function readPages(
+  { connection, connector, clock }: SyncOptions,
+  lease: AccountLease,
+  start: SyncScan,
+  signal: AbortSignal,
+): Promise<SyncScan> {
+  let scan = start;
+  while (scan.request) {
+    signal.throwIfAborted();
+    const page = await connector.readPage(scan.request);
+    scan = await stagePage(connection, lease, scan, page, clock.now());
+  }
+  return scan;
 }
 
 /** Without a committed cursor, the account needs a baseline. */

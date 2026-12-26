@@ -176,6 +176,58 @@ describe("syncAccount with a mail server and a database", () => {
     expect(await newCount()).toBe(1);
   });
 
+  it("follows changes, removals and a new epoch", async () => {
+    const uids = server.deliver(mails(5, "mail"));
+    await sync();
+    server.setUnread(uids[0] as number, false);
+    server.remove(uids[1] as number);
+    await sync();
+    const messages = connection.db.collection(COLLECTIONS.mailMessage);
+    expect(await subjects()).toEqual(["mail 0", "mail 2", "mail 3", "mail 4"]);
+    expect(await messages.findOne({ subject: "mail 0" })).toMatchObject({ unread: false });
+
+    server.startNewEpoch();
+    server.deliver(mails(1, "later"));
+    await sync();
+    expect(await subjects()).toHaveLength(5);
+    expect(await messages.distinct("source_epoch")).toEqual(["2"]);
+    expect(await newCount()).toBe(0);
+  });
+
+  it("starts a new baseline when the epoch changes during a pass", async () => {
+    server.deliver(mails(250, "mail"));
+    const stop = new AbortController();
+    server.beforeCommand = (command) => {
+      if (command.startsWith("UID FETCH")) stop.abort();
+    };
+    await expect(sync(stop.signal)).rejects.toThrow();
+    server.beforeCommand = undefined;
+    server.startNewEpoch();
+    await sync();
+    expect(await subjects()).toHaveLength(250);
+    expect(await connection.db.collection(COLLECTIONS.messageIdentity).countDocuments()).toBe(250);
+  });
+
+  it("starts a new baseline when a pass has too many pages", async () => {
+    server.deliver(mails(3, "mail"));
+    await sync();
+    let calls = 0;
+    const endless = connector();
+    const readPage = endless.readPage.bind(endless);
+    endless.readPage = async (request) => {
+      calls += 1;
+      if (calls > 51) return readPage(request);
+      return { upserts: [], removals: [], sourceEpoch: "1", continuation: "again" };
+    };
+    const lease = await claim();
+    await syncAccount(
+      { connection, connector: endless, clock },
+      lease,
+      new AbortController().signal,
+    );
+    expect(await subjects()).toHaveLength(3);
+  });
+
   it("closes the connection at the end and after an error", async () => {
     server.deliver(mails(3, "mail"));
     await sync();
