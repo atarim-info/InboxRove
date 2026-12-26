@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -92,6 +92,8 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           ack_sequence: { bsonType: "long" },
           next_due_at: { bsonType: ["date", "null"] },
           last_success_at: { bsonType: ["date", "null"] },
+          lease_id: { bsonType: ["string", "null"] },
+          lease_expires_at: { bsonType: ["date", "null"] },
         },
       },
     },
@@ -101,6 +103,8 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         key: { owner_id: 1, lifecycle_state: 1, next_due_at: 1 },
         name: "idx_account_schedule",
       },
+      // The worker looks for due accounts of all owners.
+      { key: { lifecycle_state: 1, next_due_at: 1 }, name: "idx_account_due" },
     ],
   },
   {

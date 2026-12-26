@@ -111,6 +111,9 @@ importers:
       '@inboxrove/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@inboxrove/db':
+        specifier: workspace:*
+        version: link:../../packages/db
 
   packages/api-types: {}
 
