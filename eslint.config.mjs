@@ -31,6 +31,7 @@ export default tseslint.config(
       "scripts/**/*.mjs",
       "**/test/**/*.ts",
       "vitest*.config.ts",
+      "apps/web/vite.config.ts",
     ],
     rules: {
       "no-restricted-properties": "off",
@@ -38,7 +39,7 @@ export default tseslint.config(
   },
   {
     // Every query must have an owner filter. ownerCollection() from @inboxrove/db adds it.
-    files: ["apps/*/src/**/*.ts", "packages/db/src/**/*.ts"],
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/db/src/**/*.ts"],
     ignores: [
       // This file adds the owner filter.
       "packages/db/src/owner-collection.ts",
@@ -66,7 +67,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/*/src/**/*.ts"],
+    files: ["apps/*/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -79,12 +80,12 @@ export default tseslint.config(
   },
   {
     // Each IMAP command must go through the read-only guard. See ADR 0002.
-    files: ["**/*.ts", "**/*.mjs"],
+    files: ["**/*.{ts,tsx}", "**/*.mjs"],
     ignores: [
       "packages/connector-imap/src/guarded-client.ts",
       "packages/connector-imap/spike/**",
       // This block has its own import rule, and a second rule would replace it.
-      "apps/*/src/**/*.ts",
+      "apps/*/src/**/*.{ts,tsx}",
     ],
     rules: {
       "no-restricted-imports": ["error", { patterns: [GUARDED_IMAP_ONLY] }],
