@@ -1,14 +1,11 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { Link } from "react-router";
 import { AccountCard } from "../accounts/AccountCard.js";
-import { isCheckDue } from "../accounts/account-state.js";
 import type { ApiClient } from "../api/client.js";
 import { LINK_BUTTON_CLASS } from "../components/controls.js";
 import { Shell } from "../components/Shell.js";
+import { useCheckPoll } from "../refresh/use-check-poll.js";
 import { useVisibleRefresh } from "../refresh/use-visible-refresh.js";
-
-/** While a check runs, the owner waits for its result. */
-const CHECK_POLL_MS = 3_000;
 
 export function AccountsPage({
   api,
@@ -23,11 +20,7 @@ export function AccountsPage({
   );
   const { data: accounts, error, refreshNow, reload } = useVisibleRefresh(load);
 
-  useEffect(() => {
-    if (!accounts?.some((account) => isCheckDue(account))) return;
-    const timer = setTimeout(refreshNow, CHECK_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [accounts, refreshNow]);
+  useCheckPoll(accounts ?? undefined, refreshNow);
 
   return (
     <Shell signOut={signOut} error={error}>
