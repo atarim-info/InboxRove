@@ -19,7 +19,7 @@ const makeAccount = (id: string, label: string, fields: Partial<Account> = {}): 
   lastSuccessAt: "2026-12-26T10:00:00.000Z",
   nextDueAt: FUTURE,
   coverage: { days: 30, maxMessages: 1000, isTruncated: false },
-  capabilities: { hasSnippet: true, hasExternalUrl: false },
+  capabilities: { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false },
   ...fields,
 });
 const makeMessage = (id: string, fields: Partial<Message> = {}): Message => ({

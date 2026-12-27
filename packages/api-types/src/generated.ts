@@ -62,7 +62,12 @@ export type Account = {
     /** True when the period has more messages than `maxMessages`. */
     isTruncated: boolean;
   };
-  capabilities: { hasSnippet: boolean; hasExternalUrl: boolean };
+  capabilities: {
+    hasSnippet: boolean;
+    hasExternalUrl: boolean;
+    /** True for a Gmail account, also when it uses IMAP. The client can then call `authorizeAccount`. */
+    canUseGoogleSignIn: boolean;
+  };
 };
 
 export type AccountSetup =

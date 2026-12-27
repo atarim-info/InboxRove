@@ -75,7 +75,18 @@ For the [pilot installation](pilot.md):
 
 The worker must run, because it gets the key from Google. The code of Google is valid only for some minutes.
 
-If the account already exists in InboxRove with an app password, disconnect the old one. If you do not, you see each message two times.
+If the account already exists in InboxRove with an app password, do not add it again. You would see each message two times. Change it instead.
+
+## Change an account from an app password
+
+This works only for accounts with the server `imap.gmail.com`, for Gmail and Google Workspace.
+
+1. Open the accounts page.
+2. On the account, select "Change to Google sign-in", then "Continue to Google".
+3. Choose the same mail account at Google, and permit the access.
+4. After the first check, delete the old app password on the page of your Google account.
+
+If you do not finish the sign-in, the account continues with the app password. After the sign-in, InboxRove deletes the app password and reads the Inbox again. The old message list stays until this check is complete. No message counts as new after the change.
 
 ## How it works
 

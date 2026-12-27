@@ -18,7 +18,7 @@ const account: Account = {
   lastSuccessAt: "2026-12-26T10:00:00.000Z",
   nextDueAt: FUTURE,
   coverage: { days: 30, maxMessages: 1000, isTruncated: false },
-  capabilities: { hasSnippet: true, hasExternalUrl: false },
+  capabilities: { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false },
 };
 
 let accounts: Account[];
@@ -232,6 +232,34 @@ describe("Google sign-in", () => {
     answer = () => json(200, { authorizationUrl: SIGN_IN_URL });
     await click("Sign in with Google");
     await waitFor(() => expect(assign).toHaveBeenCalledWith(SIGN_IN_URL));
+  });
+});
+
+describe("Change from IMAP to the Google sign-in", () => {
+  const SIGN_IN_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=example";
+
+  it("explains the change first, and then opens the page of Google", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    const capabilities = { ...account.capabilities, canUseGoogleSignIn: true };
+    accounts = [{ ...account, capabilities }];
+    answer = () => json(200, { authorizationUrl: SIGN_IN_URL });
+    open();
+    await click("Change to Google sign-in");
+    expect(screen.getByText(/deletes the app password/)).toBeDefined();
+    await click("Cancel");
+    expect(calls).toEqual([]);
+
+    await click("Change to Google sign-in");
+    await click("Continue to Google");
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(SIGN_IN_URL));
+    expect(calls).toEqual([{ call: "POST /api/accounts/account-1/authorize", body: undefined }]);
+    assign.mockRestore();
+  });
+
+  it("does not offer the change for another provider", async () => {
+    open();
+    await screen.findByRole("button", { name: "New password" });
+    expect(screen.queryByRole("button", { name: "Change to Google sign-in" })).toBeNull();
   });
 });
 

@@ -125,7 +125,8 @@ paths:
                     lastSuccessAt: "2026-11-10T12:00:00.000Z"
                     nextDueAt: "2026-11-10T12:05:00.000Z"
                     coverage: { days: 30, maxMessages: 1000, isTruncated: false }
-                    capabilities: { hasSnippet: true, hasExternalUrl: false }
+                    capabilities:
+                      { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false }
                   - id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
                     label: Old mailbox
                     connectorKind: imap
@@ -135,7 +136,8 @@ paths:
                     lastSuccessAt: "2026-11-08T09:30:00.000Z"
                     nextDueAt: null
                     coverage: { days: 30, maxMessages: 1000, isTruncated: true }
-                    capabilities: { hasSnippet: true, hasExternalUrl: false }
+                    capabilities:
+                      { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false }
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createAccount
@@ -170,7 +172,7 @@ paths:
                 lastSuccessAt: null
                 nextDueAt: "2026-11-10T12:00:00.000Z"
                 coverage: { days: 30, maxMessages: 1000, isTruncated: false }
-                capabilities: { hasSnippet: true, hasExternalUrl: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false }
         default: { $ref: "#/components/responses/Error" }
 
   /api/accounts/{id}:
@@ -214,7 +216,7 @@ paths:
                 lastSuccessAt: "2026-11-10T12:00:00.000Z"
                 nextDueAt: null
                 coverage: { days: 30, maxMessages: 1000, isTruncated: false }
-                capabilities: { hasSnippet: true, hasExternalUrl: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false }
         default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: disconnectAccount
@@ -270,7 +272,7 @@ paths:
                 lastSuccessAt: "2026-11-10T12:00:00.000Z"
                 nextDueAt: "2026-11-10T12:03:00.000Z"
                 coverage: { days: 30, maxMessages: 1000, isTruncated: false }
-                capabilities: { hasSnippet: true, hasExternalUrl: false }
+                capabilities: { hasSnippet: true, hasExternalUrl: false, canUseGoogleSignIn: false }
         default: { $ref: "#/components/responses/Error" }
 
   /api/accounts/{id}/authorize:
@@ -280,8 +282,9 @@ paths:
       operationId: authorizeAccount
       summary: Starts the OAuth sign-in at the mail provider.
       description: |
-        Only for a Gmail account. After the sign-in, Google sends the browser to
-        `finishAuthorization`. An account of another type gives a 404.
+        Only for an account with `canUseGoogleSignIn`. Another account gives a 404. After the
+        sign-in, Google sends the browser to `finishAuthorization`. An IMAP account becomes a
+        Gmail account only after the sign-in is complete. Until then, it does not change.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
@@ -640,10 +643,15 @@ components:
         capabilities:
           type: object
           additionalProperties: false
-          required: [hasSnippet, hasExternalUrl]
+          required: [hasSnippet, hasExternalUrl, canUseGoogleSignIn]
           properties:
             hasSnippet: { type: boolean }
             hasExternalUrl: { type: boolean }
+            canUseGoogleSignIn:
+              type: boolean
+              description: >-
+                True for a Gmail account, also when it uses IMAP. The client can then call
+                `authorizeAccount`.
 
     AccountSetup:
       oneOf:

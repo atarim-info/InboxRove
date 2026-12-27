@@ -19,11 +19,14 @@ export function AccountCard({
   readonly onChanged: () => void;
 }) {
   const { id, label, generation, lifecycleState, coverage, lastSuccessAt, nextDueAt } = account;
+  const canChangeToGoogle =
+    account.connectorKind === "imap" && account.capabilities.canUseGoogleSignIn;
   const { text, tone, help } = describeAccount(account);
   const [error, setError] = useState<unknown>(null);
   const [isSending, setIsSending] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isChanging, setIsChanging] = useState(false);
   const titleId = useId();
   const isChecking = isCheckDue(account);
 
@@ -34,6 +37,7 @@ export function AccountCard({
       await send();
       setIsAsking(false);
       setIsEditing(false);
+      setIsChanging(false);
     } catch (err) {
       setError(err);
     } finally {
@@ -94,6 +98,27 @@ export function AccountCard({
             </Button>
           </div>
         </div>
+      ) : isChanging ? (
+        <div className="flex flex-col gap-2 rounded border border-border p-3 text-sm">
+          <p>
+            Choose the same mail account at Google. After you agree, InboxRove deletes the app
+            password and reads the Inbox again. The old message list stays until then, and no
+            message counts as new after the change.
+          </p>
+          <p>If you do not finish the sign-in at Google, the account stays as it is.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              isPrimary
+              disabled={isSending}
+              onClick={() => void run(() => openGoogleSignIn(api, id))}
+            >
+              Continue to Google
+            </Button>
+            <Button disabled={isSending} onClick={() => setIsChanging(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
       ) : isEditing ? (
         <NewPasswordForm
           canChangeUsername={lastSuccessAt === null}
@@ -128,6 +153,11 @@ export function AccountCard({
           ) : (
             <Button disabled={isSending} onClick={() => setIsEditing(true)}>
               New password
+            </Button>
+          )}
+          {canChangeToGoogle && (
+            <Button disabled={isSending} onClick={() => setIsChanging(true)}>
+              Change to Google sign-in
             </Button>
           )}
           <Button disabled={isSending} onClick={() => setIsAsking(true)}>

@@ -2,13 +2,13 @@ import type { Db } from "mongodb";
 import type { DatabaseConnection } from "./connection.js";
 import { writeCredential, type StoredCredential } from "./credential.js";
 import type { LifecycleResult } from "./lifecycle.js";
-import type { MailAccountDoc } from "./mail.js";
-import { ownerCollection } from "./owner-collection.js";
+import { canUseGoogleSignIn, type MailAccountDoc } from "./mail.js";
+import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
 import { COLLECTIONS } from "./schema.js";
 import { withDbTransaction } from "./transaction.js";
 
 export interface NewSignIn {
-  /** Must be the same as in the account. */
+  /** The same as in the account, or "gmail" for an IMAP account of Google. */
   readonly connectorKind: MailAccountDoc["connector_kind"];
   readonly credential: StoredCredential;
   /** Only for an IMAP account. */
@@ -24,8 +24,11 @@ const accounts = (db: Db, ownerId: string) =>
   ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId);
 
 /**
- * Stores a new password or a new sign-in code of Google, and starts the account again at the last published position. The new
- * generation stops a running job that still uses the old credential.
+ * Stores a new password or a new sign-in code of Google, and starts the account again at the last
+ * published position. The new generation stops a running job that still uses the old credential.
+ *
+ * With a sign-in code, an IMAP account of Google becomes a Gmail account. The Gmail API has other
+ * message keys, so the next pass is a baseline. Until it is complete, the old messages stay.
  */
 export function reconnectAccount(
   { client, db }: Pick<DatabaseConnection, "client" | "db">,
@@ -37,7 +40,9 @@ export function reconnectAccount(
 ): Promise<ReconnectResult> {
   return withDbTransaction(client, async (session) => {
     const account = await accounts(db, ownerId).findOne({ id: accountId }, { session });
-    if (account?.connector_kind !== connectorKind || account.lifecycle_state === "deleting") {
+    if (!account || account.lifecycle_state === "deleting") return { status: "not_found" };
+    const isNewKind = account.connector_kind !== connectorKind;
+    if (isNewKind && !(connectorKind === "gmail" && canUseGoogleSignIn(account))) {
       return { status: "not_found" };
     }
     if (account.generation !== generation) return { status: "stale_generation" };
@@ -52,6 +57,7 @@ export function reconnectAccount(
       { id: accountId, generation },
       {
         $set: {
+          connector_kind: connectorKind,
           ...(config && isNewName && { imap_config: { ...config, username } }),
           lifecycle_state: "active",
           resumed_at: now,
@@ -59,11 +65,21 @@ export function reconnectAccount(
           lease_expires_at: null,
           ...(!mustWait && { next_due_at: now, health_code: null, failure_count: 0 }),
         },
+        ...(isNewKind && { $unset: { imap_config: "" } }),
         $inc: { generation: 1, fence_revision: 1 },
       },
       { session, returnDocument: "after" },
     );
     if (!changed) return { status: "stale_generation" };
+    if (isNewKind) {
+      for (const name of [COLLECTIONS.syncCheckpoint, COLLECTIONS.syncStage]) {
+        await ownerCollection<OwnedDoc & { readonly account_id: string }>(
+          db,
+          name,
+          ownerId,
+        ).deleteMany({ account_id: accountId }, { session });
+      }
+    }
     await writeCredential(db, session, ownerId, accountId, credential);
     return { status: "ok", account: changed };
   });
