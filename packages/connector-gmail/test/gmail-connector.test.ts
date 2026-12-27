@@ -125,6 +125,33 @@ describe("Errors of Google", () => {
     await expect(call).rejects.toMatchObject({ name: "ConnectorError", code, retryAfterMs });
   });
 
+  it("reads small pages at the permitted speed, and stops after a refusal", async () => {
+    google.deliver(Array.from({ length: 60 }, (_, index) => mail(`Mail ${index}`)));
+    const connector = new GmailConnector({
+      clientId: google.clientId,
+      clientSecret: google.clientSecret,
+      secret: JSON.stringify({ refreshToken: google.refreshToken }),
+      saveSecret: async () => undefined,
+      fetch: google.fetch,
+      // After 10 messages, one message each 10 ms.
+      pace: { burst: 10, perMinute: 6_000 },
+    });
+    const session = await connector.beginBaseline({ days: 30 }, 1_000);
+    const reads = () => google.trace.filter((line) => line.includes("/messages/")).length;
+    const start = performance.now();
+    const page = await connector.readPage({ kind: "baseline", session });
+    expect(page.upserts).toHaveLength(50);
+    expect(performance.now() - start).toBeGreaterThan(350);
+
+    google.failures.push({ status: 403, reason: "rateLimitExceeded" });
+    const before = reads();
+    await expect(connector.readPage({ kind: "baseline", session })).rejects.toMatchObject({
+      code: "rate_limited",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(reads() - before).toBeLessThanOrEqual(11);
+  });
+
   it("does not ask for a new sign-in when the client secret is wrong", async () => {
     Object.assign(google, { clientSecret: "changed" });
     const connector = new GmailConnector({
