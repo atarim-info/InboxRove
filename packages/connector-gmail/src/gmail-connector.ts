@@ -16,11 +16,14 @@ import {
 } from "@inboxrove/connector-contract";
 import { GoogleClient, type GoogleClientOptions, type Query } from "./google-client.js";
 import { getAccessToken, type TokenOptions } from "./oauth.js";
+import { MESSAGE_PACE, RequestPace, type PaceOptions } from "./request-pace.js";
 import { decodeState, encodeState, type ScanState } from "./scan-state.js";
 
 export interface GmailConnectorOptions extends TokenOptions, GoogleClientOptions {
   /** The time limit of one call of the connector. */
   readonly timeoutMs?: number;
+  /** The speed for the messages. The default is right for Google. */
+  readonly pace?: PaceOptions;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -29,6 +32,11 @@ const DAY_MS = 86_400_000;
 const LIST_SIZE = 500;
 /** Google has a limit for requests at the same time. */
 const PARALLEL_READS = 10;
+/**
+ * The messages of one page. At the permitted speed, a page of this size is ready long before the
+ * time limit. A stop in the middle also loses less work.
+ */
+const PAGE_MESSAGES = 50;
 /** After more changes than this, a new baseline is cheaper. */
 const MAX_HISTORY_PAGES = 20;
 
@@ -65,9 +73,11 @@ export class GmailConnector implements MailConnector {
   private cancellation = new AbortController();
   private accessToken: string | undefined;
   private readonly client: GoogleClient;
+  private readonly pace: RequestPace;
 
   constructor(private readonly options: GmailConnectorOptions) {
     this.client = new GoogleClient(options);
+    this.pace = new RequestPace(options.pace ?? MESSAGE_PACE);
   }
 
   capabilities(): ConnectorCapabilities {
@@ -115,11 +125,12 @@ export class GmailConnector implements MailConnector {
 
   async readPage(request: PageRequest): Promise<SyncPage> {
     const start = decodeState(request);
-    return this.run(async (read) => {
+    return this.run(async (read, signal) => {
       const state = request.kind === "cursor" ? await findChanges(read, start) : start;
       const removals = state.removals.slice(0, MAX_PAGE_ROWS);
-      const ids = state.pending.slice(0, MAX_PAGE_ROWS - removals.length);
-      const messages = await readMessages(read, ids);
+      const room = Math.min(PAGE_MESSAGES, MAX_PAGE_ROWS - removals.length);
+      const ids = state.pending.slice(0, room);
+      const messages = await readMessages(read, ids, () => this.pace.wait(signal));
       const { next, upserts } = addToWindow(
         {
           ...state,
@@ -148,7 +159,7 @@ export class GmailConnector implements MailConnector {
   }
 
   /** Rejects only with a `ConnectorError`, or with a defect of InboxRove. */
-  private async run<T>(work: (read: Read) => Promise<T>): Promise<T> {
+  private async run<T>(work: (read: Read, signal: AbortSignal) => Promise<T>): Promise<T> {
     const { signal: cancelled } = this.cancellation;
     const deadline = AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     const signal = AbortSignal.any([cancelled, deadline]);
@@ -156,9 +167,9 @@ export class GmailConnector implements MailConnector {
       signal.throwIfAborted();
       this.accessToken ??= await getAccessToken(this.client, this.options, signal);
       const token = this.accessToken;
-      return await work((path, query = []) =>
-        this.client.read(`/gmail/v1/users/me/${path}`, query, token, signal),
-      );
+      const read: Read = (path, query = []) =>
+        this.client.read(`/gmail/v1/users/me/${path}`, query, token, signal);
+      return await work(read, signal);
     } catch (error) {
       // The next call gets a new token. The old one can be too old.
       this.accessToken = undefined;
@@ -252,6 +263,7 @@ function changedIds(record: HistoryRecord, window: ScanState["window"]): string[
 async function readMessages(
   read: Read,
   ids: readonly string[],
+  waitForTurn: () => Promise<void>,
 ): Promise<Map<string, GmailMessage>> {
   const query: Query = [
     ["format", "metadata"],
@@ -261,11 +273,17 @@ async function readMessages(
   const waiting = [...ids];
   const readNext = async (): Promise<void> => {
     for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+      await waitForTurn();
       const message = (await read(`messages/${id}`, query)) as GmailMessage | undefined;
       if (message) messages.set(id, message);
     }
   };
-  await Promise.all(Array.from({ length: PARALLEL_READS }, readNext));
+  try {
+    await Promise.all(Array.from({ length: PARALLEL_READS }, readNext));
+  } finally {
+    // After an error, the other readers must not ask Google for more.
+    waiting.length = 0;
+  }
   return messages;
 }
 

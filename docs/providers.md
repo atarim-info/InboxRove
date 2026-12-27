@@ -21,6 +21,7 @@ An app password is a long random password that works for one app only. InboxRove
 **With the Google sign-in.** A Gmail account can also use the Gmail API and the sign-in page of Google (OAuth2), without an app password. First register InboxRove at Google: see [Sign in with Google](runbook/google-sign-in.md).
 
 - **Permission:** only `gmail.metadata`. It can read headers and labels, and it cannot change mail.
+- **Speed:** Google permits 6,000 units each minute for one user, and one message costs 20 units. So InboxRove reads 240 messages each minute. The first check of a full Inbox takes about 4 minutes. Source: [Google, Gmail API usage limits](https://developers.google.com/workspace/gmail/api/reference/quota), checked 2026-12-27.
 - **Differences:** Google does not permit a search with this permission. So InboxRove lists the newest 1,000 messages of the Inbox, and then reads only the changes. If there are more messages than that, a message that you delete does not bring an older one into the list.
 - **Snippet:** the short text comes from Google. Not verified with a real account.
 

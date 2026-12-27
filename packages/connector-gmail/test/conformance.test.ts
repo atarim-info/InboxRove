@@ -21,6 +21,8 @@ const harness: ConformanceHarness = {
           saveSecret: async () => undefined,
           fetch: google.fetch,
           timeoutMs: 500,
+          // The speed has its own test.
+          pace: { burst: 10_000, perMinute: 60_000 },
         }),
       deliver: async (mails) => google.deliver(mails),
       setUnread: async (key, unread) => google.setLabel(key, "UNREAD", unread),
