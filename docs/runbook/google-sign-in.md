@@ -24,11 +24,25 @@ The names on the pages of Google can change.
 3. Open "APIs & Services", then "Library". Find "Gmail API", and turn it on.
 4. Open "Google Auth Platform". Enter the app name InboxRove and your mail address.
 5. Under "Audience", choose `Internal` or `External`.
-6. Only for `External`: under "Audience", select "Publish app". You do not need to send the app for verification for your own accounts.
+6. Only for `External`: under "Audience", select "Publish app". If Google does not permit it, read [Publish the app](#publish-the-app). You do not need to send the app for verification for your own accounts.
 7. Under "Data access", add the scope `https://www.googleapis.com/auth/gmail.metadata`. Add no other scope.
 8. Under "Clients", create a client of the type "Web application".
 9. Under "Authorized redirect URIs", add `http://localhost:3000/api/accounts/oauth/gmail/callback`. If you open InboxRove at another address, use that address with the same path. It then needs `https`.
 10. Copy the client ID and the client secret. The secret is like a password: do not send it to anybody, and do not put it in Git.
+
+## Publish the app
+
+Google can show "To publish your app, you must complete your configuration on the Branding page". Then open "Branding", and complete these fields:
+
+- app name, user support email and developer contact email
+- application home page and privacy policy link. Both pages must be public, and on a web domain that you own. `localhost` does not work.
+- authorized domain: the domain of these two pages
+
+Leave the logo empty. A logo can start a review by Google. Source: [Google, Manage App Branding](https://support.google.com/cloud/answer/15549049?hl=en), checked 2026-12-27.
+
+You can use InboxRove before you publish. Leave the status "Testing", and add each Gmail address under "Audience", "Test users". Google then ends each sign-in after 7 days, and you must sign in again.
+
+With `Internal`, you do not publish the app, and the limit of 7 days does not apply.
 
 ## Set up InboxRove
 
