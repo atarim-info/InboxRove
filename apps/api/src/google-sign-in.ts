@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { createAuthorizationUrl, signInCodeSecret } from "@inboxrove/connector-gmail";
-import { findAccount, reconnectAccount } from "@inboxrove/db";
+import { canUseGoogleSignIn, findAccount, reconnectAccount } from "@inboxrove/db";
 import { encryptSecret } from "@inboxrove/vault";
 import type { FastifyInstance } from "fastify";
 import { ID_PARAMS, ownerIdOf } from "./accounts.js";
@@ -25,7 +25,7 @@ const STATE_TTL_MS = 10 * 60_000;
 const MAX_CODE_LENGTH = 1_024;
 
 /**
- * The Google sign-in of a Gmail account. The API never connects to Google: it stores the code
+ * The Google sign-in of a Gmail account, or of an IMAP account that changes to it. The API never connects to Google: it stores the code
  * encrypted, and the worker gets the token with it.
  */
 export function registerGoogleSignIn(app: FastifyInstance, options: SignInOptions): void {
@@ -42,9 +42,8 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
       const ownerId = ownerIdOf(request);
       if (!gmail) throw new ApiError("google_not_configured");
       const account = await findAccount(db, ownerId, request.params.id);
-      if (account?.connector_kind !== "gmail" || account.lifecycle_state === "deleting") {
-        throw new ApiError("not_found");
-      }
+      const canSignIn = account && account.lifecycle_state !== "deleting";
+      if (!canSignIn || !canUseGoogleSignIn(account)) throw new ApiError("not_found");
       const payload: SignInState = {
         accountId: account.id,
         generation: account.generation,
@@ -52,7 +51,9 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
       };
       const state = createToken(sessionSecret, ["google-sign-in", ownerId], payload);
       const verifier = verifierFor(state);
-      return { authorizationUrl: createAuthorizationUrl({ ...gmail, state, verifier }) };
+      const loginHint = account.imap_config?.username;
+      const authorizationUrl = createAuthorizationUrl({ ...gmail, state, verifier, loginHint });
+      return { authorizationUrl };
     },
   );
 

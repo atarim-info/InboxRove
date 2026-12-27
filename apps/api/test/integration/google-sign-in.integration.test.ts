@@ -1,17 +1,18 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import process from "node:process";
 import type { Account } from "@inboxrove/api-types";
 import { createLogger } from "@inboxrove/core";
 import {
   COLLECTIONS,
   connectDatabase,
+  createImapAccount,
   findAccount,
   findCredential,
   migrateDatabase,
   provisionLocalOwner,
   type DatabaseConnection,
 } from "@inboxrove/db";
-import { decryptSecret } from "@inboxrove/vault";
+import { decryptSecret, encryptSecret } from "@inboxrove/vault";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { FakeGoogle } from "../../../../packages/test-kit/src/index.js";
 import { buildApp, hashPassword } from "../../src/index.js";
@@ -129,12 +130,60 @@ describe("Google sign-in", () => {
     expect(await findCredential(connection.db, ownerId, id)).toBeNull();
   });
 
-  it("does not start a Google sign-in for an IMAP account", async () => {
-    const { id } = await add();
-    await connection.db
-      .collection(COLLECTIONS.mailAccount)
-      .updateOne({ id }, { $set: { connector_kind: "imap" } });
-    expect((await authorize(id)).statusCode).toBe(404);
+  describe("for an IMAP account", () => {
+    const PASSWORD_TEXT = "fake-app-password";
+    const addImap = async (host: string): Promise<string> => {
+      const id = randomUUID();
+      const config = { host, port: 993, username: "owner@example.test" };
+      const credential = encryptSecret(KEYS, PASSWORD_TEXT, { ownerId, accountId: id });
+      await createImapAccount(connection, ownerId, { id, label: "Old", config, credential }, time);
+      return id;
+    };
+    const list = async () =>
+      (await app.inject({ url: "/api/accounts", headers })).json<{ accounts: Account[] }>()
+        .accounts;
+    const secretOf = async (id: string) => {
+      const credential = await findCredential(connection.db, ownerId, id);
+      return credential && decryptSecret(KEYS, credential, { ownerId, accountId: id });
+    };
+
+    it("changes a Gmail account only after the owner agrees at Google", async () => {
+      const id = await addImap("imap.gmail.com");
+      const checkpoints = connection.db.collection(COLLECTIONS.syncCheckpoint);
+      await checkpoints.insertOne({
+        owner_id: ownerId,
+        account_id: id,
+        generation: 1,
+        mode: "baseline",
+        source_epoch: "old",
+        cursor: "old",
+        scan: null,
+      });
+      expect((await list())[0]?.capabilities.canUseGoogleSignIn).toBe(true);
+      const answer = await authorize(id);
+      const { authorizationUrl } = answer.json<{ authorizationUrl: string }>();
+      expect(new URL(authorizationUrl).searchParams.get("login_hint")).toBe("owner@example.test");
+      const { code, state } = google.approve(authorizationUrl);
+
+      expect(await callback({ state, error: "access_denied" })).toEqual(FAILED);
+      expect(await list()).toMatchObject([{ connectorKind: "imap", generation: 1 }]);
+      expect(await secretOf(id)).toBe(PASSWORD_TEXT);
+
+      expect((await callback({ code, state })).location).toBe("/accounts");
+      expect(await list()).toMatchObject([
+        { id, label: "Old", connectorKind: "gmail", lifecycleState: "active", generation: 2 },
+      ]);
+      expect(await findAccount(connection.db, ownerId, id)).not.toHaveProperty("imap_config");
+      expect(await secretOf(id)).toContain(code);
+      // The position of IMAP says nothing to the Gmail API.
+      expect(await checkpoints.countDocuments({ account_id: id })).toBe(0);
+    });
+
+    it("refuses an account of another provider", async () => {
+      const id = await addImap("imap.aol.com");
+      expect((await list())[0]?.capabilities.canUseGoogleSignIn).toBe(false);
+      expect((await authorize(id)).statusCode).toBe(404);
+    });
   });
 
   it("tells that InboxRove is not registered at Google", async () => {

@@ -89,6 +89,7 @@ export {
   type SyncScan,
 } from "./stage.js";
 export {
+  canUseGoogleSignIn,
   findAccount,
   findMessage,
   type ImapConfig,

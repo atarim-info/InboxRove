@@ -5,6 +5,7 @@ import { createAuthorizationUrl, signInCodeSecret } from "@inboxrove/connector-g
 import {
   COLLECTIONS,
   connectDatabase,
+  countNewMessages,
   createGmailAccount,
   createImapAccount,
   findAccount,
@@ -171,6 +172,44 @@ describe("Worker process", () => {
     );
     await waitFor(async () => expect(await subjects()).toHaveLength(2));
     expect(logs.join("\n")).not.toContain(google.refreshToken);
+  });
+
+  it("changes an IMAP account to the Google sign-in, and replaces the list one time", async () => {
+    const id = "switched";
+    const context = { ownerId: OWNER, accountId: id };
+    const redirectUri = "http://localhost:3000/api/accounts/oauth/gmail/callback";
+    const verifier = "fake-verifier";
+    server.deliver([mail("First")]);
+    google.deliver([mail("First"), mail("Second")]);
+    await addAccount(id, PASSWORD);
+    start();
+    await waitFor(async () => {
+      expect(await subjects()).toEqual(["First"]);
+      expect((await findAccount(connection.db, OWNER, id))?.lease_id).toBeNull();
+    });
+    await connection.db
+      .collection(COLLECTIONS.mailAccount)
+      .updateOne({ id }, { $set: { "imap_config.host": "imap.gmail.com" } });
+
+    const request = { clientId: google.clientId, redirectUri, state: "s", verifier };
+    const { code } = google.approve(createAuthorizationUrl(request));
+    const secret = signInCodeSecret({ code, verifier, redirectUri });
+    const values = {
+      connectorKind: "gmail",
+      credential: encryptSecret(KEYS, secret, context),
+    } as const;
+    const result = await reconnectAccount(connection, OWNER, id, 1, values, new Date());
+    expect(result.status).toBe("ok");
+    // The old list stays until the first check with Google is complete.
+    expect(await subjects()).toContain("First");
+
+    await waitFor(async () => expect(await subjects()).toHaveLength(2));
+    expect((await subjects())?.sort()).toEqual(["First", "Second"]);
+    const account = await findAccount(connection.db, OWNER, id);
+    expect(account).toMatchObject({ connector_kind: "gmail", health_code: null });
+    expect(account).not.toHaveProperty("imap_config");
+    // The change is silent: no message is new because of it.
+    expect(await countNewMessages(connection.db, OWNER, id)).toBe(0);
   });
 
   it("sends one alert for new mail, and none for the first check", async () => {

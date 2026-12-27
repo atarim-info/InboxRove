@@ -3,6 +3,7 @@ import type { Account, AccountSetup } from "@inboxrove/api-types";
 import {
   MESSAGE_LIMIT,
   WINDOW_DAYS,
+  canUseGoogleSignIn,
   createGmailAccount,
   createImapAccount,
   describeHealth,
@@ -56,7 +57,11 @@ export function toAccount(doc: MailAccountDoc, now: Date): Account {
       maxMessages: MESSAGE_LIMIT,
       isTruncated: doc.is_truncated ?? false,
     },
-    capabilities: { hasSnippet: true, hasExternalUrl: false },
+    capabilities: {
+      hasSnippet: true,
+      hasExternalUrl: false,
+      canUseGoogleSignIn: canUseGoogleSignIn(doc),
+    },
   };
 }
 

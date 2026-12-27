@@ -41,6 +41,17 @@ export interface MailAccountDoc extends OwnedDoc {
   readonly lease_expires_at?: Date | null;
 }
 
+/** The IMAP servers of Gmail and Google Workspace. */
+const GOOGLE_IMAP_HOSTS: readonly string[] = ["imap.gmail.com", "imap.googlemail.com"];
+
+/** True if the Gmail API can read this mailbox: the account uses it already, or can change to it. */
+export function canUseGoogleSignIn({
+  connector_kind: kind,
+  imap_config: config,
+}: Pick<MailAccountDoc, "connector_kind" | "imap_config">): boolean {
+  return kind === "gmail" || (config !== undefined && GOOGLE_IMAP_HOSTS.includes(config.host));
+}
+
 export interface MailMessageDoc extends OwnedDoc {
   readonly id: string;
   readonly account_id: string;

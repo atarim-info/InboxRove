@@ -14,6 +14,8 @@ export interface AuthorizationRequest {
   readonly state: string;
   /** A secret of this sign-in (PKCE). A stolen code is useless without it. */
   readonly verifier: string;
+  /** The mail address of the account, if InboxRove knows it. Google then offers this account. */
+  readonly loginHint?: string | undefined;
 }
 
 export function createAuthorizationUrl(request: AuthorizationRequest): string {
@@ -29,6 +31,7 @@ export function createAuthorizationUrl(request: AuthorizationRequest): string {
     // Google gives a refresh token only with these two values.
     access_type: "offline",
     prompt: "consent select_account",
+    ...(request.loginHint && { login_hint: request.loginHint }),
   }).toString();
   return url.href;
 }
