@@ -21,7 +21,7 @@ test("counts new mail until the owner acknowledges it, also with an old second t
     await expect(acknowledge).toBeHidden();
 
     server.deliver([mail("First new", 2, true), mail("Second new", 1, true)]);
-    await page.getByRole("button", { name: "Refresh" }).click();
+    await page.getByRole("button", { name: "Check mail" }).click();
     const mailbox = page.getByRole("button", { name: /^Work/ });
     await expect(mailbox).toContainText("2 new");
 
@@ -35,7 +35,7 @@ test("counts new mail until the owner acknowledges it, also with an old second t
 
     // One more message arrives. The old tab knows nothing about it.
     server.deliver([mail("Third new", 0, true)]);
-    await page.getByRole("button", { name: "Refresh" }).click();
+    await page.getByRole("button", { name: "Check mail" }).click();
     await expect(mailbox).toContainText("1 new");
     await oldTab.getByRole("button", { name: /^Acknowledge all new/ }).click();
     await expect(oldTab.getByRole("button", { name: /^Work/ })).toContainText("1 new");

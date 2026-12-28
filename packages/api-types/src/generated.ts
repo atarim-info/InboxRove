@@ -177,7 +177,13 @@ export interface Operations {
       messages: Message[];
       /** Opaque. It is null on the last page. */
       nextCursor: string | null;
-      accounts: { accountId: string; newCount: number; publicationToken: PublicationToken }[];
+      accounts: {
+        accountId: string;
+        newCount: number;
+        unreadCount: number;
+        totalCount: number;
+        publicationToken: PublicationToken;
+      }[];
     };
   };
   /** Returns one message. It does not mark the message as read at the provider. */

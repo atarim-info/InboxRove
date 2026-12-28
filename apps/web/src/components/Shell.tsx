@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorText } from "../api/error-text.js";
-import { Button, ErrorNote } from "./controls.js";
+import { ErrorNote } from "./controls.js";
+import { AccountsIcon, MessagesIcon, SignOutIcon } from "./icons.js";
+import { ToolButton, ToolLink } from "./Toolbar.js";
 
-/** The top bar and the error line that all pages have. */
+/** The toolbar and the error line that all pages have. */
 export function Shell({
   title,
   signOut,
@@ -16,6 +18,7 @@ export function Shell({
   readonly signOut: () => Promise<void>;
   /** The error of the page, or null. */
   readonly error: unknown;
+  /** The tools of the page. They come first in the toolbar. */
   readonly actions?: ReactNode;
   readonly children: ReactNode;
 }) {
@@ -24,14 +27,22 @@ export function Shell({
   return (
     <div className="flex h-dvh flex-col">
       <title>{`${title} – InboxRove`}</title>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sidebar px-3 py-2">
-        <Link to="/" className="font-semibold">
+      <header className="flex flex-wrap items-center gap-x-1 border-b border-bar-border bg-bar px-2 py-1 text-bar-foreground">
+        <Link to="/" className="px-2 font-semibold">
           InboxRove
         </Link>
-        <div className="flex items-center gap-2">
-          {actions}
-          <Button onClick={() => void signOut().catch(setSignOutError)}>Sign out</Button>
-        </div>
+        {actions}
+        <ToolLink to="/" icon={<MessagesIcon />}>
+          Messages
+        </ToolLink>
+        <ToolLink to="/accounts" icon={<AccountsIcon />}>
+          Accounts
+        </ToolLink>
+        <span className="ml-auto">
+          <ToolButton icon={<SignOutIcon />} onClick={() => void signOut().catch(setSignOutError)}>
+            Sign out
+          </ToolButton>
+        </span>
       </header>
       {shownError !== null && (
         <div className="border-b border-border p-2">

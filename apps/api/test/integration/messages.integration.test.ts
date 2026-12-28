@@ -21,7 +21,13 @@ const START = Date.parse("2026-11-10T12:00:00.000Z");
 interface Page {
   readonly messages: Message[];
   readonly nextCursor: string | null;
-  readonly accounts: { accountId: string; newCount: number; publicationToken: string }[];
+  readonly accounts: {
+    accountId: string;
+    newCount: number;
+    unreadCount: number;
+    totalCount: number;
+    publicationToken: string;
+  }[];
 }
 
 describe("Message routes", () => {
@@ -74,7 +80,7 @@ describe("Message routes", () => {
     const second = testAccount(ownerId, { created_at: new Date(Date.now() + 1_000) });
     await add(first, [
       { subject: "1", first_seen_sequence: decodeInt64("2") },
-      { subject: "3", received_at: new Date(START - 120_000) },
+      { subject: "3", received_at: new Date(START - 120_000), unread: false },
     ]);
     await add(second, [{ subject: "2", received_at: new Date(START - 60_000) }]);
     await add(testAccount(randomUUID()), [{ subject: "of another owner" }]);
@@ -88,8 +94,20 @@ describe("Message routes", () => {
     ]);
     expect(page.nextCursor).toBeNull();
     expect(page.accounts).toEqual([
-      { accountId: first.id, newCount: 1, publicationToken: expect.any(String) },
-      { accountId: second.id, newCount: 1, publicationToken: expect.any(String) },
+      {
+        accountId: first.id,
+        newCount: 1,
+        unreadCount: 1,
+        totalCount: 2,
+        publicationToken: expect.any(String),
+      },
+      {
+        accountId: second.id,
+        newCount: 1,
+        unreadCount: 1,
+        totalCount: 1,
+        publicationToken: expect.any(String),
+      },
     ]);
   });
 

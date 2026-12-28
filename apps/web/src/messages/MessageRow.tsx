@@ -1,51 +1,78 @@
 import type { Message } from "@inboxrove/api-types";
-import { formatDateTime, formatShortTime } from "../format-time.js";
+import { EnvelopeIcon } from "../components/icons.js";
+import { formatDateTime, formatListTime } from "../format-time.js";
 import { senderName, subjectText } from "./message-text.js";
+
+/**
+ * A row has one line when the list is wide. When it is narrow, the subject goes to a second line,
+ * and only the color shows the account.
+ */
+const GRID =
+  "grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3 @2xl:grid-cols-[1rem_minmax(0,2fr)_minmax(0,2fr)_minmax(0,5fr)_8.5rem]";
+
+export function MessageColumns() {
+  return (
+    <div
+      aria-hidden="true"
+      className={`${GRID} sticky top-0 z-10 hidden border-b border-border bg-background py-1 text-xs text-muted-foreground @2xl:grid`}
+    >
+      <span className="col-start-2">Account</span>
+      <span>Sender</span>
+      <span>Subject</span>
+      <span>Date/Time</span>
+    </div>
+  );
+}
 
 export function MessageRow({
   message,
+  accountLabel,
+  color,
   isSelected,
   onSelect,
 }: {
   readonly message: Message;
+  readonly accountLabel: string;
+  /** The class for the text color of the account. */
+  readonly color: string;
   readonly isSelected: boolean;
   readonly onSelect: (message: Message) => void;
 }) {
   const { from, subject, unread, isNew, receivedAt } = message;
   return (
-    <li className="border-b border-border">
+    <li>
       <button
         type="button"
         aria-current={isSelected}
         onClick={() => onSelect(message)}
-        className={`flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-1.5 text-left text-sm sm:flex-nowrap ${
-          isSelected ? "bg-accent" : "hover:bg-sidebar"
-        }`}
+        className={`${GRID} w-full cursor-pointer border-b border-border py-1 text-left text-[0.8125rem] leading-snug @2xl:border-transparent @2xl:py-px ${color} ${
+          unread ? "font-semibold" : ""
+        } ${isSelected ? "bg-accent" : "hover:bg-background"}`}
       >
-        <span className="flex min-w-0 flex-1 items-baseline gap-1.5 sm:flex-none sm:basis-1/3">
-          <span
-            aria-hidden="true"
-            className={`size-1.5 shrink-0 self-center rounded-full ${unread ? "bg-primary" : ""}`}
-          />
-          {unread && <span className="sr-only">Unread. </span>}
-          <span className={`truncate ${unread ? "font-semibold" : ""}`} title={from}>
-            {senderName(from)}
-          </span>
+        <EnvelopeIcon isOpen={!unread} />
+        {unread && <span className="sr-only">Unread. </span>}
+        <span className="truncate @max-2xl:sr-only" title={accountLabel}>
+          {accountLabel}
         </span>
-        <span className="order-last flex w-full min-w-0 items-baseline gap-1.5 pl-3 sm:order-none sm:w-auto sm:flex-1 sm:pl-0">
+        <span dir="auto" className="truncate text-left" title={from}>
+          {senderName(from)}
+        </span>
+        <span className="flex min-w-0 items-baseline gap-1.5 @max-2xl:col-span-2 @max-2xl:col-start-2 @max-2xl:row-start-2">
           {isNew && (
-            <span className="shrink-0 rounded border border-primary px-1 text-xs text-primary">
+            <span className="shrink-0 rounded border border-current px-1 text-[0.6875rem] leading-tight">
               new
             </span>
           )}
-          <span className={`truncate ${unread ? "font-medium" : ""}`}>{subjectText(subject)}</span>
+          <span dir="auto" className="min-w-0 truncate text-left">
+            {subjectText(subject)}
+          </span>
         </span>
         <time
           dateTime={receivedAt}
           title={formatDateTime(receivedAt)}
-          className="shrink-0 text-xs text-muted-foreground tabular-nums"
+          className="whitespace-nowrap tabular-nums"
         >
-          {formatShortTime(receivedAt)}
+          {formatListTime(receivedAt)}
         </time>
       </button>
     </li>

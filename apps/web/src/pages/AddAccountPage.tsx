@@ -79,7 +79,7 @@ export function AddAccountPage({
             <select
               value={providerId}
               onChange={(event) => setProviderId(event.target.value)}
-              className="rounded border border-border bg-background px-2.5 py-1.5"
+              className="rounded border border-field bg-background px-2.5 py-1.5"
             >
               {PROVIDER_PRESETS.map(({ id, name }) => (
                 <option key={id} value={id}>
@@ -93,7 +93,7 @@ export function AddAccountPage({
           {preset ? (
             <section
               aria-label="How to get it"
-              className="flex flex-col gap-2 rounded border border-border bg-sidebar p-3 text-sm"
+              className="flex flex-col gap-2 rounded border border-border bg-card p-3 text-sm"
             >
               <p>
                 InboxRove needs an app password. It is a long random password that works for one app
@@ -116,7 +116,7 @@ export function AddAccountPage({
               )}
             </section>
           ) : isGoogle ? (
-            <p className="rounded border border-border bg-sidebar p-3 text-sm">
+            <p className="rounded border border-border bg-card p-3 text-sm">
               Google asks you to sign in and to permit InboxRove to see the headers of your mail.
               InboxRove does not see your Google password. This also works for a Google Workspace
               account, if its administrator permits it.

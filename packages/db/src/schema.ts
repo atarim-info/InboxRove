@@ -209,6 +209,10 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         name: "idx_message_new_count",
       },
       {
+        key: { owner_id: 1, account_id: 1, unread: 1 },
+        name: "idx_message_unread_count",
+      },
+      {
         key: { owner_id: 1, from: "text", to: "text", subject: "text" },
         name: "idx_message_owner_search",
         // The language of a message is not known. With a language, MongoDB ignores words such

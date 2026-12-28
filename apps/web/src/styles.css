@@ -1,48 +1,92 @@
 @import "tailwindcss";
 
+/* The colors are the ones of the owner's other tools: warm paper, ink and brass. */
 :root {
   color-scheme: light dark;
-  --background: #ffffff;
-  --foreground: #1f2328;
-  --sidebar: #f6f8fa;
-  --border: #d0d7de;
-  --muted-foreground: #59636e;
-  --primary: #0969da;
-  --primary-foreground: #ffffff;
-  --accent: #ddf4ff;
-  --success: #1a7f37;
-  --warning: #9a6700;
-  --error: #cf222e;
+  --background: #f7f4ec;
+  --card: #fffdf8;
+  --foreground: #252824;
+  --muted-foreground: #64675f;
+  --border: #d9d3c5;
+  --field: #858173;
+  --primary: #252824;
+  --primary-foreground: #fffdf8;
+  --accent: #eee8db;
+  --focus: #91703d;
+  --bar: #252824;
+  --bar-foreground: #fffdf8;
+  --bar-border: #747264;
+  --bar-accent: #45473f;
+  --brass: #d6b575;
+  --success: #2f6242;
+  --warning: #8a4b00;
+  --error: #9b2f22;
+  /* Each account has one of these. All are readable on the card and on the accent color. */
+  --account-1: #1f4e8c;
+  --account-2: #9b2f22;
+  --account-3: #2f6242;
+  --account-4: #6a3d8f;
+  --account-5: #7a4a00;
+  --account-6: #0f5f68;
+  --account-7: #8f2d63;
+  --account-8: #55571a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0d1117;
-    --foreground: #e6edf3;
-    --sidebar: #161b22;
-    --border: #30363d;
-    --muted-foreground: #9198a1;
-    --primary: #4493f8;
-    --primary-foreground: #0d1117;
-    --accent: #1f2a3a;
-    --success: #3fb950;
-    --warning: #d29922;
-    --error: #f85149;
+    --background: #1d1e1a;
+    --card: #272822;
+    --foreground: #f1ecdf;
+    --muted-foreground: #c0bcaf;
+    --border: #515145;
+    --field: #858275;
+    --primary: #dcc18b;
+    --primary-foreground: #1d1e1a;
+    --accent: #343126;
+    --focus: #e1c58c;
+    --bar: #171813;
+    --bar-foreground: #f1ecdf;
+    --bar-accent: #39392f;
+    --success: #8fc79b;
+    --warning: #f0a94a;
+    --error: #f39a87;
+    --account-1: #8fb8ec;
+    --account-2: #f39a87;
+    --account-3: #8fc79b;
+    --account-4: #c7a5e8;
+    --account-5: #f0a94a;
+    --account-6: #7fcad3;
+    --account-7: #ec9cc4;
+    --account-8: #c9c76a;
   }
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-card: var(--card);
   --color-foreground: var(--foreground);
-  --color-sidebar: var(--sidebar);
-  --color-border: var(--border);
   --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-field: var(--field);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
+  --color-bar: var(--bar);
+  --color-bar-foreground: var(--bar-foreground);
+  --color-bar-border: var(--bar-border);
+  --color-bar-accent: var(--bar-accent);
+  --color-brass: var(--brass);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-account-1: var(--account-1);
+  --color-account-2: var(--account-2);
+  --color-account-3: var(--account-3);
+  --color-account-4: var(--account-4);
+  --color-account-5: var(--account-5);
+  --color-account-6: var(--account-6);
+  --color-account-7: var(--account-7);
+  --color-account-8: var(--account-8);
 }
 
 body {
@@ -51,6 +95,11 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* The other focus color is not visible enough on the dark bar. */
+header :focus-visible {
+  outline-color: var(--brass);
 }

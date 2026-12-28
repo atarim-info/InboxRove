@@ -55,7 +55,7 @@ export function AccountCard({
   return (
     <li
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-sidebar p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id={titleId} className="min-w-0 truncate font-semibold" title={label}>

@@ -43,7 +43,7 @@ test("filters, searches, pages and opens messages without a change at the provid
 
     // A new check reads the state at the provider again. The message is still unread there.
     const signIns = server.signInCount;
-    await page.getByRole("button", { name: "Refresh" }).click();
+    await page.getByRole("button", { name: "Check mail" }).click();
     await expect.poll(() => server.signInCount).toBeGreaterThan(signIns);
     await expect(details.getByText("Unread at the provider")).toBeVisible();
     expect(server.trace.join("\n")).not.toMatch(/\b(STORE|SELECT|COPY|MOVE|APPEND|EXPUNGE)\b/);

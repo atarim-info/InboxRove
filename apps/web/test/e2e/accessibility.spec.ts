@@ -76,7 +76,7 @@ for (const [name, width] of [
 
       server.deliver([mail("Second", 1, true)]);
       await page.goto("/");
-      await page.getByRole("button", { name: "Refresh" }).click();
+      await page.getByRole("button", { name: "Check mail" }).click();
       const list = page.getByRole("region", { name: "Messages" });
       await expect(list.getByRole("listitem")).toHaveCount(2);
       await list.getByRole("button").first().click();
