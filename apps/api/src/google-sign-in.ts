@@ -35,6 +35,32 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
   const verifierFor = (state: string): string =>
     createHmac("sha256", sessionSecret).update(`google-verifier:${state}`).digest("base64url");
 
+  /** Some browsers send the answer of Google two times. Each state gives one result. */
+  const results = new Map<
+    string,
+    { readonly expiresAt: number; readonly isDone: Promise<boolean> }
+  >();
+  const finishOnce = async (
+    state: string,
+    expiresAt: number,
+    finish: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    for (const [key, result] of results) {
+      if (result.expiresAt < now().getTime()) results.delete(key);
+    }
+    const known = results.get(state);
+    if (known) return known.isDone;
+    const isDone = finish();
+    results.set(state, { expiresAt, isDone });
+    try {
+      return await isDone;
+    } catch (error) {
+      // For example, the database did not answer. The owner can try again.
+      results.delete(state);
+      throw error;
+    }
+  };
+
   app.post<{ Params: { id: string } }>(
     "/api/accounts/:id/authorize",
     { schema: { params: ID_PARAMS } },
@@ -72,19 +98,21 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
         if (!payload || payload.expiresAt < now().getTime()) return false;
         const { accountId, generation } = payload;
         const { redirectUri } = gmail;
-        const secret = signInCodeSecret({ code, verifier: verifierFor(state), redirectUri });
-        const credential = encryptSecret(readKeys(), secret, { ownerId, accountId });
-        const { status } = await reconnectAccount(
-          connection,
-          ownerId,
-          accountId,
-          generation,
-          { connectorKind: "gmail", credential },
-          now(),
-        );
-        if (status !== "ok") return false;
-        logger.info({ requestId: request.id, accountId }, "Google sign-in stored");
-        return true;
+        return finishOnce(state, payload.expiresAt, async () => {
+          const secret = signInCodeSecret({ code, verifier: verifierFor(state), redirectUri });
+          const credential = encryptSecret(readKeys(), secret, { ownerId, accountId });
+          const { status } = await reconnectAccount(
+            connection,
+            ownerId,
+            accountId,
+            generation,
+            { connectorKind: "gmail", credential },
+            now(),
+          );
+          if (status !== "ok") return false;
+          logger.info({ requestId: request.id, accountId }, "Google sign-in stored");
+          return true;
+        });
       };
       const isDone = await finish();
       if (!isDone) logger.warn({ requestId: request.id }, "Google sign-in not finished");

@@ -106,12 +106,25 @@ describe("Google sign-in", () => {
     const first = await approve(id);
     const late = await approve(id);
     expect((await callback(first)).location).toBe("/accounts");
-    expect(await callback(first)).toEqual(FAILED);
     // The first sign-in made the generation of this state old.
     expect(await callback(late)).toEqual(FAILED);
     const expired = await approve(id);
     time = new Date(time.getTime() + 11 * 60_000);
     expect(await callback(expired)).toEqual(FAILED);
+  });
+
+  it("shows no error when the browser sends the same answer two times", async () => {
+    const { id } = await add();
+    const answer = await approve(id);
+    const both = await Promise.all([callback(answer), callback(answer)]);
+    const later = await callback({ ...answer, code: "another-code" });
+    for (const { location } of [...both, later]) expect(location).toBe("/accounts");
+    // Only the first answer changed the account.
+    expect(await findAccount(connection.db, ownerId, id)).toMatchObject({ generation: 2 });
+    const credential = await findCredential(connection.db, ownerId, id);
+    if (!credential) throw new Error("The code is missing");
+    const secret = decryptSecret(KEYS, credential, { ownerId, accountId: id });
+    expect(JSON.parse(secret)).toMatchObject({ code: answer.code });
   });
 
   it("refuses a changed state, a missing code and a refusal of the owner", async () => {
