@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createAuthorizationUrl, signInCodeSecret } from "@inboxrove/connector-gmail";
 import { canUseGoogleSignIn, findAccount, reconnectAccount } from "@inboxrove/db";
 import { encryptSecret } from "@inboxrove/vault";
@@ -19,6 +19,8 @@ interface SignInState {
   /** A finished sign-in gives a new generation, so nobody can use the state again. */
   readonly generation: number;
   readonly expiresAt: number;
+  /** Makes each state different, also in the same millisecond. */
+  readonly nonce: string;
 }
 
 const STATE_TTL_MS = 10 * 60_000;
@@ -74,6 +76,7 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
         accountId: account.id,
         generation: account.generation,
         expiresAt: now().getTime() + STATE_TTL_MS,
+        nonce: randomUUID(),
       };
       const state = createToken(sessionSecret, ["google-sign-in", ownerId], payload);
       const verifier = verifierFor(state);
