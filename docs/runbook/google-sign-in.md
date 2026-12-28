@@ -4,7 +4,7 @@ With this function, a Gmail account needs no app password. You sign in on the pa
 
 You must register InboxRove at Google one time. The registration is yours: InboxRove has no common one. All your Gmail and Google Workspace accounts can use the same registration.
 
-InboxRove asks for one permission, `gmail.metadata`. It can read headers and labels. It cannot send, change or delete mail.
+InboxRove asks for one permission, `gmail.readonly`. It cannot send, change or delete mail. Google also permits full messages and attachments with it, but InboxRove asks only for headers, labels and the short text preview. The key in InboxRove is encrypted. Keep `vault.key` secret, because a person with the key and the database can read your mail.
 
 ## Choose the type
 
@@ -25,7 +25,7 @@ The names on the pages of Google can change.
 4. Open "Google Auth Platform". Enter the app name InboxRove and your mail address.
 5. Under "Audience", choose `Internal` or `External`.
 6. Only for `External`: under "Audience", select "Publish app". If Google does not permit it, read [Publish the app](#publish-the-app). You do not need to send the app for verification for your own accounts.
-7. Under "Data access", add the scope `https://www.googleapis.com/auth/gmail.metadata`. Add no other scope.
+7. Under "Data access", add the scope `https://www.googleapis.com/auth/gmail.readonly`. Add no other scope.
 8. Under "Clients", create a client of the type "Web application".
 9. Under "Authorized redirect URIs", add `http://localhost:3000/api/accounts/oauth/gmail/callback`. If you open InboxRove at another address, use that address with the same path. It then needs `https`.
 10. Copy the client ID and the client secret. The secret is like a password: do not send it to anybody, and do not put it in Git.
@@ -88,6 +88,14 @@ This works only for accounts with the server `imap.gmail.com`, for Gmail and Goo
 
 If you do not finish the sign-in, the account continues with the app password. After the sign-in, InboxRove deletes the app password and reads the Inbox again. The old message list stays until this check is complete. No message counts as new after the change.
 
+## After an update from the permission `gmail.metadata`
+
+Older versions asked for `gmail.metadata`. Google gives no text preview with it.
+
+1. At Google, add the new scope under "Data access" (step 7).
+2. In InboxRove, the account shows "Sign-in refused". Select "Sign in with Google".
+3. Permit the access. InboxRove reads the Inbox again, one time. No message counts as new.
+
 ## How it works
 
 1. The API makes the address of the Google page. It has a signed value that is valid for one account, one sign-in and 10 minutes.
@@ -111,5 +119,5 @@ The API has no connection to the internet, so it never talks to Google itself.
 | The administrator blocks the app             | A Workspace administrator must permit the client ID.                               |
 | "Google refused the request" in InboxRove    | Turn on the Gmail API (step 3). Check the client ID and the client secret.         |
 | "Sign-in refused" after each 7 days          | Set the app to "In production". Then sign in again.                                |
-| "Sign-in refused" directly after the sign-in | Sign in again, and leave the permission for the mail headers on.                   |
+| "Sign-in refused" directly after the sign-in | Sign in again, and leave the permission to view your mail on.                      |
 | "The Google sign-in did not finish"          | The sign-in took more than 10 minutes, or you refused it. Try again.               |

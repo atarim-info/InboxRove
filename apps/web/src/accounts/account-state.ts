@@ -29,7 +29,7 @@ const HEALTH_HELP: Record<HealthCode, string> = {
 /** These texts are different for an account with the Google sign-in. */
 const GOOGLE_HELP: Partial<Record<HealthCode, string>> = {
   auth_failed:
-    'Google does not accept the sign-in any more. Select "Sign in with Google". Leave the permission for the mail headers on.',
+    'Google does not accept the sign-in any more, or InboxRove needs a new permission. Select "Sign in with Google". Leave the permission to view your mail on.',
   unsupported:
     "Google refused the request. Check that the Gmail API is on, that the client ID and the client secret are correct, and that your administrator permits InboxRove.",
 };

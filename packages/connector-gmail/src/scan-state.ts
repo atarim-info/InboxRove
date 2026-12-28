@@ -18,7 +18,8 @@ export interface ScanState {
   readonly missingBefore: number;
 }
 
-const VERSION = 1;
+/** Version 1 is from a scope without snippets, so its messages must be read again. */
+const VERSION = 2;
 
 export function encodeState(state: ScanState): string {
   return JSON.stringify({ version: VERSION, ...state });

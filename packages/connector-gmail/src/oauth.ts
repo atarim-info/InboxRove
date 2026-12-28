@@ -4,8 +4,11 @@ import type { GoogleClient } from "./google-client.js";
 
 const AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 
-/** Reads headers and labels only. InboxRove must not ask for another scope. See AGENTS.md. */
-export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.metadata";
+/**
+ * The smallest scope that gives the snippet. It can read full messages too, but the client asks
+ * only for metadata. InboxRove must not ask for another scope. See AGENTS.md.
+ */
+export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 export interface AuthorizationRequest {
   readonly clientId: string;
@@ -83,7 +86,8 @@ export async function getAccessToken(
   };
   const { access_token: accessToken, refresh_token: refreshToken, scope } = answer;
   if (typeof accessToken !== "string") throw new ConnectorError("unavailable");
-  // The owner can remove the permission on the page of Google. More than this scope is a defect.
+  // The owner can remove the permission on the page of Google, or the sign-in is from a version with
+  // another scope. More than this scope is a defect.
   if (typeof scope === "string" && scope !== GMAIL_SCOPE) throw new ConnectorError("auth_failed");
   if (typeof refreshToken === "string") {
     await saveSecret(JSON.stringify({ refreshToken }));
