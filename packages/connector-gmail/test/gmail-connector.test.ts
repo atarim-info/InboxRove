@@ -75,7 +75,7 @@ describe("The sign-in", () => {
       createAuthorizationUrl({ clientId: "id", redirectUri: REDIRECT, state: "s", verifier }),
     );
     expect(url.origin).toBe("https://accounts.google.com");
-    expect(GMAIL_SCOPE).toBe("https://www.googleapis.com/auth/gmail.metadata");
+    expect(GMAIL_SCOPE).toBe("https://www.googleapis.com/auth/gmail.readonly");
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       scope: GMAIL_SCOPE,
       code_challenge_method: "S256",
@@ -210,6 +210,25 @@ describe("Changes after the baseline", () => {
     const second = await incremental(first.cursor);
     expect(second).toMatchObject({ subjects: ["4"], truncated: true });
     expect(Object.keys((JSON.parse(second.cursor) as { window: object }).window)).toHaveLength(2);
+  });
+
+  it("asks for a new sign-in when the old one has another permission", async () => {
+    google.scope = "https://www.googleapis.com/auth/gmail.metadata";
+    expect(await connect().testConnection()).toEqual({
+      status: "authRequired",
+      code: "auth_failed",
+    });
+  });
+
+  it("reads the Inbox again after a version without snippets", async () => {
+    google.deliver([mail("One")]);
+    const session = await connect().beginBaseline({ days: 30 }, 10);
+    const page = await connect().readPage({ kind: "baseline", session });
+    const state = JSON.parse(page.completedCursor ?? "") as object;
+    const cursor = JSON.stringify({ ...state, version: 1 });
+    await expect(connect().readPage({ kind: "cursor", cursor })).rejects.toMatchObject({
+      code: "cursor_invalid",
+    });
   });
 
   it("decodes the characters that Gmail changes in a snippet", async () => {

@@ -193,7 +193,7 @@ async function readProfile(read: Read) {
   return { historyId: String(profile.historyId), account: account.slice(0, 16) };
 }
 
-/** Finds the newest messages. Gmail lists the newest ones first. It cannot search with this scope. */
+/** Finds the newest messages. Gmail lists the newest ones first. */
 async function listInbox(read: Read, cap: number) {
   const ids: string[] = [];
   let pageToken: string | undefined;

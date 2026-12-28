@@ -24,7 +24,7 @@ export interface FakeFailure {
   readonly headers?: Record<string, string>;
 }
 
-const SCOPE = "https://www.googleapis.com/auth/gmail.metadata";
+const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 const PAGE_SIZE = 500;
 
 /** The Google sign-in and one Gmail account, in memory. Give `fetch` to the connector. */
@@ -176,7 +176,10 @@ export class FakeGoogle {
     return json(200, {
       id,
       labelIds: [...mail.labels],
-      snippet: mail.body.slice(0, 200).replaceAll("&", "&amp;").replaceAll("'", "&#39;"),
+      // Google leaves it out with the narrower scope `gmail.metadata`.
+      ...(this.scope === SCOPE && {
+        snippet: mail.body.slice(0, 200).replaceAll("&", "&amp;").replaceAll("'", "&#39;"),
+      }),
       internalDate: String(mail.receivedAt.getTime()),
       payload: {
         headers: headersOf(mail).filter(({ name }) => wanted.includes(name.toLowerCase())),

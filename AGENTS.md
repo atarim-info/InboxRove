@@ -86,7 +86,7 @@ A command that is on neither list is also forbidden. Ask before you add one.
 
 ## Read-only Gmail API calls
 
-The Gmail connector also only reads mail. It uses the `gmail.metadata` scope. Use `gmail.readonly` only if task E0 shows that it is necessary and the owner approves it.
+The Gmail connector also only reads mail. It uses the `gmail.readonly` scope. The narrower scope `gmail.metadata` gave no snippets for a real account (task E0), so the owner approved `gmail.readonly` on 2026-12-28. This scope can read full messages. So the rule for `format=metadata` below is important.
 
 The connector may call only these Gmail API methods:
 
