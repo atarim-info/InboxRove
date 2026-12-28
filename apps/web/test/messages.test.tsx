@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.js";
 import { sortAccounts } from "../src/components/MailboxList.js";
+import { nextCheckText } from "../src/messages/StatusLine.js";
 import { senderName } from "../src/messages/message-text.js";
 
 const FUTURE = new Date(Date.now() + 300_000).toISOString();
@@ -40,7 +41,13 @@ const makeMessage = (id: string, fields: Partial<Message> = {}): Message => ({
 
 let accounts: Account[];
 let pages: Record<string, { messages: Message[]; nextCursor: string | null }>;
-let newMail: { accountId: string; newCount: number; publicationToken: string }[];
+let newMail: {
+  accountId: string;
+  newCount: number;
+  unreadCount: number;
+  totalCount: number;
+  publicationToken: string;
+}[];
 let calls: string[];
 
 let acknowledgeAnswer: () => Response;
@@ -80,8 +87,8 @@ beforeEach(() => {
   accounts = [makeAccount("a", "Work"), makeAccount("b", "Home")];
   pages = { first: { messages: [makeMessage("1"), makeMessage("2")], nextCursor: null } };
   newMail = [
-    { accountId: "a", newCount: 2, publicationToken: "token-a" },
-    { accountId: "b", newCount: 1, publicationToken: "token-b" },
+    { accountId: "a", newCount: 2, unreadCount: 5, totalCount: 40, publicationToken: "token-a" },
+    { accountId: "b", newCount: 1, unreadCount: 7, totalCount: 60, publicationToken: "token-b" },
   ];
   acknowledgeAnswer = () => json(200, { accountId: "a", newCount: 0 });
   calls = [];
@@ -133,7 +140,7 @@ describe("Message list", () => {
     accounts = [makeAccount("a", "Work"), makeAccount("b", "Home", { lifecycleState: "paused" })];
     open();
     await screen.findByText("Subject 1");
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
     await expect
       .poll(() => calls.filter((call) => call.startsWith("POST")))
       .toEqual(["POST /api/accounts/a/refresh"]);
@@ -160,7 +167,7 @@ describe("Message list", () => {
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
 
     accounts = [];
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
     expect(await screen.findByRole("link", { name: "Add an account" })).toBeDefined();
   });
 
@@ -181,11 +188,63 @@ describe("Message list", () => {
     await screen.findByText("Subject 1");
     const width = screen.getByRole("separator", { name: "Width of the mailboxes" });
     fireEvent.keyDown(width, { key: "ArrowRight" });
-    expect(width.getAttribute("aria-valuenow")).toBe("253");
+    expect(width.getAttribute("aria-valuenow")).toBe("293");
     fireEvent.keyDown(width, { key: "ArrowUp" });
-    expect(width.getAttribute("aria-valuenow")).toBe("253");
+    expect(width.getAttribute("aria-valuenow")).toBe("293");
     await userEvent.click(screen.getByRole("button", { name: "Hide details" }));
     expect(screen.queryByRole("region", { name: "Mail details" })).toBeNull();
+  });
+});
+
+describe("Counts and colors", () => {
+  const statusLine = async () => (await screen.findByRole("contentinfo")).textContent;
+
+  it("shows the counts of the selected accounts in the status line", async () => {
+    open();
+    await screen.findByText("Subject 1");
+    expect(await statusLine()).toMatch(/New: 3.*Unread: 12.*Total: 100.*5 minutes/);
+    await userEvent.click(screen.getByRole("button", { name: /^Home.*7 unread.*1 new/ }));
+    await expect.poll(statusLine).toMatch(/New: 1.*Unread: 7.*Total: 60/);
+  });
+
+  it("gives each account its own color, in the mailboxes and in the list", async () => {
+    pages.first = {
+      messages: [makeMessage("1"), makeMessage("2", { accountId: "b" })],
+      nextCursor: null,
+    };
+    open();
+    const colorOf = (element: Element | null) =>
+      /text-account-\d/.exec(element?.className ?? "")?.[0];
+    const rowColor = (text: string) => colorOf(screen.getByText(text).closest("button"));
+    await screen.findByText("Subject 1");
+    expect(rowColor("Subject 1")).toBeDefined();
+    expect(rowColor("Subject 1")).not.toBe(rowColor("Subject 2"));
+    const mailboxes = within(screen.getByRole("navigation", { name: "Mailboxes" }));
+    expect(colorOf(mailboxes.getByRole("button", { name: /^Home/ }))).toBe(rowColor("Subject 2"));
+  });
+
+  it("lets the browser find the direction of the sender and the subject", async () => {
+    pages.first = {
+      messages: [makeMessage("1", { from: "דנה <dana@example.test>", subject: "שלום" })],
+      nextCursor: null,
+    };
+    open();
+    expect((await screen.findByText("שלום")).getAttribute("dir")).toBe("auto");
+    expect(screen.getByText("דנה").getAttribute("dir")).toBe("auto");
+  });
+
+  it.each([
+    [[], "No check is planned"],
+    [[{ lifecycleState: "paused" as const }], "No check is planned"],
+    [[{ nextDueAt: "2026-12-26T10:00:00.000Z" }, {}], "Checking now"],
+    [[{ nextDueAt: "2026-12-26T10:00:31.000Z" }], "1 minute until the next check"],
+    [
+      [{ nextDueAt: "2026-12-26T10:09:00.000Z" }, { nextDueAt: "2026-12-26T10:03:10.000Z" }],
+      "4 minutes until the next check",
+    ],
+  ])("tells when the next check is: %j", (list, text) => {
+    const shown = list.map((fields) => makeAccount("a", "Work", fields));
+    expect(nextCheckText(shown, Date.parse("2026-12-26T10:00:00.000Z"))).toBe(text);
   });
 });
 
@@ -194,7 +253,9 @@ describe("New mail", () => {
 
   it("shows the counts of all accounts, also with a filter for one account", async () => {
     open();
-    expect(await screen.findByRole("button", { name: /All accounts\s*3 new/ })).toBeDefined();
+    expect(
+      await screen.findByRole("button", { name: /All accounts.*12 unread.*3 new/ }),
+    ).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: /^Home.*1 new/ }));
     expect(await screen.findByRole("button", { name: /for this account/ })).toBeDefined();
     expect(screen.getByRole("button", { name: /^Work.*2 new/ })).toBeDefined();
@@ -214,7 +275,10 @@ describe("New mail", () => {
   });
 
   it("sends one request for each account with new mail", async () => {
-    newMail = [...newMail, { accountId: "c", newCount: 0, publicationToken: "token-c" }];
+    newMail = [
+      ...newMail,
+      { accountId: "c", newCount: 0, unreadCount: 0, totalCount: 0, publicationToken: "token-c" },
+    ];
     accounts = [...accounts, makeAccount("c", "Other")];
     open();
     await userEvent.click(await screen.findByRole("button", { name: /for all accounts/ }));

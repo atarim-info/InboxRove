@@ -427,10 +427,12 @@ paths:
                     items:
                       type: object
                       additionalProperties: false
-                      required: [accountId, newCount, publicationToken]
+                      required: [accountId, newCount, unreadCount, totalCount, publicationToken]
                       properties:
                         accountId: { type: string, format: uuid }
                         newCount: { type: integer, minimum: 0 }
+                        unreadCount: { type: integer, minimum: 0 }
+                        totalCount: { type: integer, minimum: 0 }
                         publicationToken: { $ref: "#/components/schemas/PublicationToken" }
               example:
                 messages:
@@ -462,9 +464,13 @@ paths:
                 accounts:
                   - accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
                     newCount: 1
+                    unreadCount: 12
+                    totalCount: 340
                     publicationToken: example-publication-token
                   - accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
                     newCount: 0
+                    unreadCount: 0
+                    totalCount: 25
                     publicationToken: example-publication-token-2
         default: { $ref: "#/components/responses/Error" }
 

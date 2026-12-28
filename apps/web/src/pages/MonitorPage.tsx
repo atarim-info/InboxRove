@@ -1,17 +1,21 @@
 import type { Account, Message } from "@inboxrove/api-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { accountColors } from "../accounts/account-color.js";
 import { describeAccount } from "../accounts/account-state.js";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
+import { CheckMailIcon, DetailsIcon } from "../components/icons.js";
 import { MailboxList, sortAccounts, type MailboxOrder } from "../components/MailboxList.js";
 import { Shell } from "../components/Shell.js";
 import { Splitter } from "../components/Splitter.js";
+import { ToolButton } from "../components/Toolbar.js";
 import { EmptyList } from "../messages/EmptyList.js";
 import { NO_FILTER, loadMessages, type MessageFilter } from "../messages/load-messages.js";
 import { MessageDetails } from "../messages/MessageDetails.js";
-import { MessageRow } from "../messages/MessageRow.js";
+import { MessageColumns, MessageRow } from "../messages/MessageRow.js";
 import { NewMailBar } from "../messages/NewMailBar.js";
+import { StatusLine } from "../messages/StatusLine.js";
 import { useCheckPoll } from "../refresh/use-check-poll.js";
 import { useVisibleRefresh } from "../refresh/use-visible-refresh.js";
 
@@ -30,7 +34,7 @@ export function MonitorPage({
   const [selected, setSelected] = useState<Message | null>(null);
   const [hasDetails, setHasDetails] = useState(true);
   const [order, setOrder] = useState<MailboxOrder>("name");
-  const [mailboxWidth, setMailboxWidth] = useState(240);
+  const [mailboxWidth, setMailboxWidth] = useState(280);
   const [detailsHeight, setDetailsHeight] = useState(40);
   const [isSending, setIsSending] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -72,18 +76,20 @@ export function MonitorPage({
 
   const inFilter = ({ id }: Account) => filter.accountId === null || filter.accountId === id;
   const shownAccounts = data?.accounts.filter(inFilter) ?? [];
+  const labels = new Map(data?.accounts.map(({ id, label }) => [id, label]));
+  const colors = accountColors(data?.accounts ?? []);
   // A refresh can bring a new state of the selected message.
   const message = data?.messages.find(({ id }) => id === selected?.id) ?? selected;
 
-  const shownNewMail =
-    data?.newMail.filter((item) => shownAccounts.some(({ id }) => id === item.accountId)) ?? [];
+  const shownCounts =
+    data?.counts.filter((item) => shownAccounts.some(({ id }) => id === item.accountId)) ?? [];
 
   /** The API has one request for each account. The token covers only what this page showed. */
   const acknowledge = async () => {
     setIsSending(true);
     setActionError(null);
     const results = await Promise.allSettled(
-      shownNewMail
+      shownCounts
         .filter(({ newCount }) => newCount > 0)
         .map(({ accountId, publicationToken }) =>
           api.request("acknowledgeAccount", {
@@ -115,9 +121,22 @@ export function MonitorPage({
       signOut={signOut}
       error={actionError ?? error}
       actions={
-        <Button onClick={() => void checkNow()} aria-busy={isRefreshing}>
-          Refresh
-        </Button>
+        <>
+          <ToolButton
+            icon={<CheckMailIcon />}
+            onClick={() => void checkNow()}
+            aria-busy={isRefreshing}
+          >
+            Check mail
+          </ToolButton>
+          <ToolButton
+            icon={<DetailsIcon />}
+            aria-expanded={hasDetails}
+            onClick={() => setHasDetails(!hasDetails)}
+          >
+            {hasDetails ? "Hide details" : "Show details"}
+          </ToolButton>
+        </>
       }
     >
       <div
@@ -127,15 +146,15 @@ export function MonitorPage({
       >
         <nav
           aria-label="Mailboxes"
-          className="max-h-1/3 shrink-0 overflow-y-auto border-b border-border bg-sidebar p-2 sm:max-h-none sm:w-(--mailboxes) sm:border-b-0"
+          className="max-h-1/3 shrink-0 overflow-y-auto border-b border-border bg-card sm:max-h-none sm:w-(--mailboxes) sm:border-b-0"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1">
             <h2 className="text-xs font-medium text-muted-foreground uppercase">Mailboxes</h2>
             <select
               aria-label="Sort mailboxes"
               value={order}
               onChange={(event) => setOrder(event.target.value as MailboxOrder)}
-              className="rounded border border-border bg-background px-1 text-xs"
+              className="rounded border border-field bg-background px-1 text-xs"
             >
               <option value="name">By name</option>
               <option value="domain">By domain</option>
@@ -144,14 +163,12 @@ export function MonitorPage({
           {data && (
             <MailboxList
               accounts={sortAccounts(data.accounts, order)}
-              newCounts={new Map(data.newMail.map((item) => [item.accountId, item.newCount]))}
+              counts={data.counts}
+              colors={colors}
               selectedId={filter.accountId}
               onSelect={(accountId) => changeFilter({ accountId })}
             />
           )}
-          <Link to="/accounts" className="mt-2 block px-2 text-xs text-primary underline">
-            Manage accounts
-          </Link>
         </nav>
         <Splitter
           label="Width of the mailboxes"
@@ -168,16 +185,10 @@ export function MonitorPage({
           style={{ "--details": `${detailsHeight}%` } as React.CSSProperties}
         >
           <h1 className="sr-only">Messages</h1>
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-            <input
-              type="search"
-              aria-label="Search sender, recipient or subject"
-              placeholder="Search sender, recipient or subject"
-              maxLength={200}
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              className="min-w-40 flex-1 rounded border border-border bg-background px-2.5 py-1 text-sm"
-            />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5">
+            <p className="max-w-full truncate text-sm">
+              {`View: ${labels.get(filter.accountId ?? "") ?? "All accounts"}`}
+            </p>
             <label className="flex items-center gap-1.5 text-sm">
               <input
                 type="checkbox"
@@ -186,13 +197,19 @@ export function MonitorPage({
               />
               Unread
             </label>
-            <Button aria-expanded={hasDetails} onClick={() => setHasDetails(!hasDetails)}>
-              {hasDetails ? "Hide details" : "Show details"}
-            </Button>
+            <input
+              type="search"
+              aria-label="Search sender, recipient or subject"
+              placeholder="Search sender, recipient or subject"
+              maxLength={200}
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              className="ml-auto w-full max-w-sm rounded border border-field bg-background px-2.5 py-1 text-sm"
+            />
           </div>
           <StaleNote accounts={shownAccounts} />
           <NewMailBar
-            newMail={shownNewMail}
+            counts={shownCounts}
             isOneAccount={filter.accountId !== null}
             isSending={isSending}
             onAcknowledge={() => void acknowledge()}
@@ -200,7 +217,7 @@ export function MonitorPage({
           <section
             aria-label="Messages"
             aria-busy={isRefreshing}
-            className={`min-h-0 flex-1 overflow-y-auto ${data && data.filter !== filter ? "opacity-60" : ""}`}
+            className={`@container min-h-0 flex-1 overflow-y-auto bg-card ${data && data.filter !== filter ? "opacity-60" : ""}`}
           >
             {!data && error === null && (
               <p role="status" className="p-4 text-sm">
@@ -211,19 +228,24 @@ export function MonitorPage({
               <EmptyList accounts={shownAccounts} filter={filter} onClear={clearFilter} />
             )}
             {data && data.messages.length > 0 && (
-              <ul>
-                {data.messages.map((item) => (
-                  <MessageRow
-                    key={item.id}
-                    message={item}
-                    isSelected={item.id === message?.id}
-                    onSelect={(next) => {
-                      setSelected(next);
-                      setHasDetails(true);
-                    }}
-                  />
-                ))}
-              </ul>
+              <>
+                <MessageColumns />
+                <ul>
+                  {data.messages.map((item) => (
+                    <MessageRow
+                      key={item.id}
+                      message={item}
+                      accountLabel={labels.get(item.accountId) ?? ""}
+                      color={colors.get(item.accountId) ?? ""}
+                      isSelected={item.id === message?.id}
+                      onSelect={(next) => {
+                        setSelected(next);
+                        setHasDetails(true);
+                      }}
+                    />
+                  ))}
+                </ul>
+              </>
             )}
             {data?.hasMore && (
               <div className="p-3 text-center">
@@ -249,7 +271,7 @@ export function MonitorPage({
               />
               <section
                 aria-label="Mail details"
-                className="h-(--details) shrink-0 overflow-y-auto p-3"
+                className="h-(--details) shrink-0 overflow-y-auto bg-card p-3"
               >
                 {message ? (
                   <MessageDetails
@@ -266,6 +288,7 @@ export function MonitorPage({
           )}
         </main>
       </div>
+      {data && <StatusLine accounts={shownAccounts} counts={shownCounts} />}
     </Shell>
   );
 }
@@ -279,7 +302,7 @@ function StaleNote({ accounts }: { readonly accounts: readonly Account[] }) {
   if (old.length === 0) return null;
   const names = old.map((account) => `${account.label} (${describeAccount(account).text})`);
   return (
-    <p role="status" className="border-b border-border bg-sidebar px-3 py-1.5 text-sm">
+    <p role="status" className="border-b border-border bg-card px-3 py-1.5 text-sm">
       {`New mail can be missing for: ${names.join(", ")}. `}
       <Link to="/accounts" className="text-primary underline">
         See why

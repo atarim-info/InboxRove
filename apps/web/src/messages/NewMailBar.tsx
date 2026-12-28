@@ -1,20 +1,20 @@
 import { Button } from "../components/controls.js";
-import type { NewMail } from "./load-messages.js";
+import type { AccountCounts } from "./load-messages.js";
 
 /** Tells how many messages are new, and lets the owner acknowledge them. */
 export function NewMailBar({
-  newMail,
+  counts,
   isOneAccount,
   isSending,
   onAcknowledge,
 }: {
   /** The accounts that the filter includes. */
-  readonly newMail: readonly NewMail[];
+  readonly counts: readonly AccountCounts[];
   readonly isOneAccount: boolean;
   readonly isSending: boolean;
   readonly onAcknowledge: () => void;
 }) {
-  const count = newMail.reduce((sum, item) => sum + item.newCount, 0);
+  const count = counts.reduce((sum, item) => sum + item.newCount, 0);
   if (count === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5 text-sm">

@@ -6,7 +6,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { readonly isPrimary?: boolean }) {
   const colors = isPrimary
     ? "border-primary bg-primary text-primary-foreground hover:opacity-90"
-    : "border-border bg-background hover:bg-accent";
+    : "border-field bg-card hover:bg-accent";
   return (
     <button
       type="button"
@@ -34,7 +34,7 @@ export function TextField({
       <input
         {...props}
         onChange={(event) => onValue(event.target.value)}
-        className="rounded border border-border bg-background px-2.5 py-1.5"
+        className="rounded border border-field bg-background px-2.5 py-1.5"
       />
     </label>
   );
@@ -52,7 +52,7 @@ export function ErrorNote({ children }: { readonly children: ReactNode }) {
 export function CenteredPage({ children }: { readonly children: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-sidebar p-6">
+      <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6">
         {children}
       </div>
     </main>

@@ -1,7 +1,7 @@
 import type { Account } from "@inboxrove/api-types";
-import type { ReactNode } from "react";
 import { connectorName, describeAccount } from "../accounts/account-state.js";
 import { StateDot } from "../accounts/StateDot.js";
+import type { AccountCounts } from "../messages/load-messages.js";
 
 export type MailboxOrder = "name" | "domain";
 
@@ -13,66 +13,80 @@ export function sortAccounts(accounts: readonly Account[], order: MailboxOrder):
   return [...accounts].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
 }
 
+const GRID = "grid grid-cols-[minmax(0,1fr)_3rem_2.25rem] items-baseline gap-x-1 px-2";
+
 export function MailboxList({
   accounts,
-  newCounts,
+  counts,
+  colors,
   selectedId,
   onSelect,
 }: {
   readonly accounts: readonly Account[];
-  /** The number of new messages for each account ID. */
-  readonly newCounts: ReadonlyMap<string, number>;
+  readonly counts: readonly AccountCounts[];
+  /** The class for the text color of each account ID. */
+  readonly colors: ReadonlyMap<string, string>;
   /** Null for all accounts. */
   readonly selectedId: string | null;
   readonly onSelect: (accountId: string | null) => void;
 }) {
-  const total = [...newCounts.values()].reduce((sum, count) => sum + count, 0);
+  const sum = (key: "newCount" | "unreadCount") =>
+    counts.reduce((total, item) => total + item[key], 0);
   return (
-    <ul className="flex flex-col gap-0.5">
-      <MailboxItem
-        isSelected={selectedId === null}
-        newCount={total}
-        onSelect={() => onSelect(null)}
+    <>
+      <div
+        aria-hidden="true"
+        className={`${GRID} border-b border-border py-1 text-xs text-muted-foreground`}
       >
-        <span className="text-sm font-medium">All accounts</span>
-      </MailboxItem>
-      {accounts.map((account) => {
-        const { text, tone } = describeAccount(account);
-        return (
-          <MailboxItem
-            key={account.id}
-            isSelected={selectedId === account.id}
-            newCount={newCounts.get(account.id) ?? 0}
-            onSelect={() => onSelect(account.id)}
-          >
-            <span className="flex items-baseline gap-2">
-              <StateDot tone={tone} />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium" title={account.label}>
-                  {account.label}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {`${connectorName(account)} · ${text}`}
-                </span>
-              </span>
-            </span>
-          </MailboxItem>
-        );
-      })}
-    </ul>
+        <span>Account</span>
+        <span className="text-right">Unread</span>
+        <span className="text-right">New</span>
+      </div>
+      <ul>
+        <MailboxItem
+          name="All accounts"
+          isSelected={selectedId === null}
+          unreadCount={sum("unreadCount")}
+          newCount={sum("newCount")}
+          onSelect={() => onSelect(null)}
+        />
+        {accounts.map((account) => {
+          const count = counts.find(({ accountId }) => accountId === account.id);
+          return (
+            <MailboxItem
+              key={account.id}
+              name={account.label}
+              account={account}
+              color={colors.get(account.id)}
+              isSelected={selectedId === account.id}
+              unreadCount={count?.unreadCount ?? 0}
+              newCount={count?.newCount ?? 0}
+              onSelect={() => onSelect(account.id)}
+            />
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
 function MailboxItem({
+  name,
+  account,
+  color = "",
   isSelected,
+  unreadCount,
   newCount,
   onSelect,
-  children,
 }: {
+  readonly name: string;
+  /** Not given for the line of all accounts. */
+  readonly account?: Account;
+  readonly color?: string | undefined;
   readonly isSelected: boolean;
+  readonly unreadCount: number;
   readonly newCount: number;
   readonly onSelect: () => void;
-  readonly children: ReactNode;
 }) {
   return (
     <li>
@@ -80,18 +94,44 @@ function MailboxItem({
         type="button"
         aria-current={isSelected}
         onClick={onSelect}
-        className={`flex w-full cursor-pointer items-start justify-between gap-2 rounded border px-2 py-1 text-left ${
-          isSelected ? "border-primary bg-background" : "border-transparent hover:bg-background"
+        className={`${GRID} w-full cursor-pointer py-0.5 text-left text-[0.8125rem] leading-snug ${color} ${
+          isSelected ? "bg-accent" : "hover:bg-background"
         }`}
       >
-        <span className="min-w-0">{children}</span>
-        {newCount > 0 && (
-          <span className="shrink-0 rounded bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">
-            {newCount}
-            <span className="sr-only"> new</span>
-          </span>
-        )}
+        <span className={`truncate ${unreadCount > 0 ? "font-semibold" : ""}`} title={name}>
+          {name}
+        </span>
+        <span className="text-right tabular-nums">
+          {unreadCount}
+          <span className="sr-only"> unread </span>
+        </span>
+        <span className="text-right font-semibold tabular-nums">
+          {newCount > 0 && (
+            <>
+              {newCount}
+              <span className="sr-only"> new </span>
+            </>
+          )}
+        </span>
+        {account && <MailboxState account={account} />}
       </button>
     </li>
+  );
+}
+
+/** A line below the name, but only when the owner must know something about the account. */
+function MailboxState({ account }: { readonly account: Account }) {
+  const { text, tone } = describeAccount(account);
+  return (
+    <span
+      className={
+        tone === "success"
+          ? "sr-only"
+          : "col-span-3 flex items-center gap-1.5 text-xs text-muted-foreground"
+      }
+    >
+      <StateDot tone={tone} />
+      {`${connectorName(account)} · ${text}`}
+    </span>
   );
 }

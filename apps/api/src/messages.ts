@@ -85,9 +85,11 @@ export function registerMessages(
         nextCursor:
           page.next &&
           createToken(ackTokenSecret, context, [page.next.receivedAt.getTime(), page.next.id]),
-        accounts: page.accounts.map(({ account, newCount }) => ({
+        accounts: page.accounts.map(({ account, newCount, unreadCount, totalCount }) => ({
           accountId: account.id,
           newCount,
+          unreadCount,
+          totalCount,
           publicationToken: createPublicationToken(ackTokenSecret, account),
         })),
       };

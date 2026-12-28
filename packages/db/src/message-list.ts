@@ -20,11 +20,19 @@ export interface MessageQuery {
   readonly limit: number;
 }
 
+/** The counts include all messages of the account, also the ones that no page shows. */
+export interface AccountCounts {
+  readonly account: MailAccountDoc;
+  readonly newCount: number;
+  readonly unreadCount: number;
+  readonly totalCount: number;
+}
+
 export interface MessagePage {
   readonly messages: readonly MailMessageDoc[];
   /** Null on the last page. */
   readonly next: MessagePosition | null;
-  readonly accounts: readonly { readonly account: MailAccountDoc; readonly newCount: number }[];
+  readonly accounts: readonly AccountCounts[];
 }
 
 /** Lists messages, the newest first. Returns null if the owner has no account with this ID. */
@@ -47,15 +55,25 @@ export async function listMessages(
       accounts.map(({ id }) => id),
       { unread, text, after, limit: limit + 1 },
     ),
-    Promise.all(accounts.map((account) => countNewMessagesOf(db, account))),
+    Promise.all(accounts.map((account) => countMessagesOf(db, account))),
   ]);
   const messages = found.slice(0, limit);
   const last = messages.at(-1);
   return {
     messages,
     next: last && found.length > limit ? { receivedAt: last.received_at, id: last.id } : null,
-    accounts: accounts.map((account, index) => ({ account, newCount: counts[index] ?? 0 })),
+    accounts: counts,
   };
+}
+
+async function countMessagesOf(db: Db, account: MailAccountDoc): Promise<AccountCounts> {
+  const messages = ownerCollection<MailMessageDoc>(db, COLLECTIONS.mailMessage, account.owner_id);
+  const [newCount, unreadCount, totalCount] = await Promise.all([
+    countNewMessagesOf(db, account),
+    messages.countDocuments({ account_id: account.id, unread: true }),
+    messages.countDocuments({ account_id: account.id }),
+  ]);
+  return { account, newCount, unreadCount, totalCount };
 }
 
 async function findMessages(

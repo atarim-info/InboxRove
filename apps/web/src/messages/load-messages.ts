@@ -10,14 +10,14 @@ export interface MessageFilter {
 
 export const NO_FILTER: MessageFilter = { accountId: null, isUnreadOnly: false, search: "" };
 
-/** The new messages of one account, and the token that acknowledges exactly this state. */
-export type NewMail = Operations["listMessages"]["response"]["accounts"][number];
+/** The counts of one account, and the token that acknowledges exactly this state. */
+export type AccountCounts = Operations["listMessages"]["response"]["accounts"][number];
 
 export interface LoadedMessages {
   readonly messages: readonly Message[];
   readonly hasMore: boolean;
   /** All accounts, also with a filter for one account. */
-  readonly newMail: readonly NewMail[];
+  readonly counts: readonly AccountCounts[];
 }
 
 /**
@@ -39,7 +39,7 @@ export async function loadMessages(
   // The ID is the key, because a message can move between two requests.
   const messages = new Map<string, Message>();
   let cursor: string | null = null;
-  let newMail: readonly NewMail[] = [];
+  let counts: readonly AccountCounts[] = [];
   for (let page = 0; page < pageCount && (page === 0 || cursor !== null); page += 1) {
     const query: Operations["listMessages"]["query"] = {
       ...filter,
@@ -51,12 +51,12 @@ export async function loadMessages(
     });
     for (const message of answer.messages) messages.set(message.id, message);
     // The first page has the oldest state, so an acknowledgement never covers too much.
-    if (page === 0) newMail = answer.accounts;
+    if (page === 0) counts = answer.accounts;
     cursor = answer.nextCursor;
   }
   if (accountId !== null) {
     const all = await api.request("listMessages", { query: { limit: 1 }, signal });
-    newMail = [...newMail, ...all.accounts.filter((item) => item.accountId !== accountId)];
+    counts = [...counts, ...all.accounts.filter((item) => item.accountId !== accountId)];
   }
-  return { messages: [...messages.values()], hasMore: cursor !== null, newMail };
+  return { messages: [...messages.values()], hasMore: cursor !== null, counts };
 }

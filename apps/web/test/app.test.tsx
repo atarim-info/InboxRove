@@ -108,7 +108,7 @@ describe("App", () => {
     open();
     await screen.findByText("<b>Work</b> mail");
     isSignedIn = false;
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
 
     expect(await screen.findByLabelText("Password")).toBeDefined();
     expect(screen.queryByText("<b>Work</b> mail")).toBeNull();
@@ -126,7 +126,7 @@ describe("App", () => {
     open();
     await screen.findByText("<b>Work</b> mail");
     accountsAnswer = () => errorAnswer(503, "service_unavailable");
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("not available");
     expect(screen.getByText("<b>Work</b> mail")).toBeDefined();
