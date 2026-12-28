@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createAuthorizationUrl, signInCodeSecret } from "@inboxrove/connector-gmail";
 import { canUseGoogleSignIn, findAccount, reconnectAccount } from "@inboxrove/db";
 import { encryptSecret } from "@inboxrove/vault";
@@ -19,6 +19,8 @@ interface SignInState {
   /** A finished sign-in gives a new generation, so nobody can use the state again. */
   readonly generation: number;
   readonly expiresAt: number;
+  /** Makes each state different, also in the same millisecond. */
+  readonly nonce: string;
 }
 
 const STATE_TTL_MS = 10 * 60_000;
@@ -35,6 +37,32 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
   const verifierFor = (state: string): string =>
     createHmac("sha256", sessionSecret).update(`google-verifier:${state}`).digest("base64url");
 
+  /** Some browsers send the answer of Google two times. Each state gives one result. */
+  const results = new Map<
+    string,
+    { readonly expiresAt: number; readonly isDone: Promise<boolean> }
+  >();
+  const finishOnce = async (
+    state: string,
+    expiresAt: number,
+    finish: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    for (const [key, result] of results) {
+      if (result.expiresAt < now().getTime()) results.delete(key);
+    }
+    const known = results.get(state);
+    if (known) return known.isDone;
+    const isDone = finish();
+    results.set(state, { expiresAt, isDone });
+    try {
+      return await isDone;
+    } catch (error) {
+      // For example, the database did not answer. The owner can try again.
+      results.delete(state);
+      throw error;
+    }
+  };
+
   app.post<{ Params: { id: string } }>(
     "/api/accounts/:id/authorize",
     { schema: { params: ID_PARAMS } },
@@ -48,6 +76,7 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
         accountId: account.id,
         generation: account.generation,
         expiresAt: now().getTime() + STATE_TTL_MS,
+        nonce: randomUUID(),
       };
       const state = createToken(sessionSecret, ["google-sign-in", ownerId], payload);
       const verifier = verifierFor(state);
@@ -72,19 +101,21 @@ export function registerGoogleSignIn(app: FastifyInstance, options: SignInOption
         if (!payload || payload.expiresAt < now().getTime()) return false;
         const { accountId, generation } = payload;
         const { redirectUri } = gmail;
-        const secret = signInCodeSecret({ code, verifier: verifierFor(state), redirectUri });
-        const credential = encryptSecret(readKeys(), secret, { ownerId, accountId });
-        const { status } = await reconnectAccount(
-          connection,
-          ownerId,
-          accountId,
-          generation,
-          { connectorKind: "gmail", credential },
-          now(),
-        );
-        if (status !== "ok") return false;
-        logger.info({ requestId: request.id, accountId }, "Google sign-in stored");
-        return true;
+        return finishOnce(state, payload.expiresAt, async () => {
+          const secret = signInCodeSecret({ code, verifier: verifierFor(state), redirectUri });
+          const credential = encryptSecret(readKeys(), secret, { ownerId, accountId });
+          const { status } = await reconnectAccount(
+            connection,
+            ownerId,
+            accountId,
+            generation,
+            { connectorKind: "gmail", credential },
+            now(),
+          );
+          if (status !== "ok") return false;
+          logger.info({ requestId: request.id, accountId }, "Google sign-in stored");
+          return true;
+        });
       };
       const isDone = await finish();
       if (!isDone) logger.warn({ requestId: request.id }, "Google sign-in not finished");
