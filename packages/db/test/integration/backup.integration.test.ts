@@ -71,6 +71,14 @@ async function seedAccountData(db: Db, accountId: string): Promise<void> {
     unread: true,
     first_seen_sequence: Long.fromNumber(1),
   });
+  await db.collection(COLLECTIONS.messageText).insertOne({
+    ...scope,
+    message_id: `m-${accountId}`,
+    status: "ready",
+    requested_at: now,
+    expires_at: new Date(now.getTime() + 3_600_000),
+    text: "The text of an opened message",
+  });
   await db.collection(COLLECTIONS.messageIdentity).insertOne({
     ...source,
     first_observed_at: now,

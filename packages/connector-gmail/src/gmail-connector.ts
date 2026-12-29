@@ -4,13 +4,20 @@ import {
   FIELD_LIMITS,
   MAX_PAGE_ROWS,
   cleanText,
+  decodePartText,
+  decodeUtf8,
+  headerParameter,
   normalizeHeaders,
+  readMessageText,
   type BaselineSession,
   type BaselineWindow,
   type ConnectionTestResult,
   type ConnectorCapabilities,
   type MailConnector,
+  type MailPart,
   type MessageRow,
+  type MessageSource,
+  type MessageText,
   type PageRequest,
   type SyncPage,
 } from "@inboxrove/connector-contract";
@@ -57,6 +64,16 @@ interface GmailMessage {
   readonly snippet?: string;
   readonly internalDate?: string;
   readonly payload?: { readonly headers?: readonly { name: string; value: string }[] };
+}
+
+/** One part of a message in the format `full`. */
+interface GmailPart {
+  readonly mimeType?: string;
+  /** Only an attachment has a name. */
+  readonly filename?: string;
+  readonly headers?: readonly { name: string; value: string }[];
+  readonly body?: { readonly data?: string };
+  readonly parts?: readonly GmailPart[];
 }
 
 interface HistoryRecord {
@@ -150,6 +167,15 @@ export class GmailConnector implements MailConnector {
         completedCursor: encodeState(done),
         truncated: done.missingBefore > windowStart(done),
       };
+    });
+  }
+
+  async readText({ sourceKey }: MessageSource): Promise<MessageText | undefined> {
+    return this.run(async (read, signal) => {
+      await this.pace.wait(signal);
+      const message = (await read(`messages/${sourceKey}`, [["format", "full"]])) as
+        { payload?: GmailPart } | undefined;
+      return message && readMessageText(toMailPart(message.payload ?? {}));
     });
   }
 
@@ -337,6 +363,24 @@ function endPass(state: ScanState): ScanState {
 function without(window: ScanState["window"], ids: readonly string[]): Record<string, number> {
   const removed = new Set(ids);
   return Object.fromEntries(Object.entries(window).filter(([id]) => !removed.has(id)));
+}
+
+function toMailPart(part: GmailPart): MailPart {
+  const header = (name: string) =>
+    part.headers?.find((item) => item.name.toLowerCase() === name)?.value ?? "";
+  return {
+    type: part.mimeType?.toLowerCase() ?? "text/plain",
+    isAttachment: Boolean(part.filename) || /^\s*attachment/i.test(header("content-disposition")),
+    parts: (part.parts ?? []).map(toMailPart),
+    read: () => {
+      const bytes = Buffer.from(part.body?.data ?? "", "base64url");
+      const charset = headerParameter(header("content-type"), "charset")?.toLowerCase();
+      // Google can change the text to UTF-8, but the header keeps the old charset. The charset
+      // iso-2022-jp also looks like UTF-8, but it has the character ESC.
+      const text = bytes.includes(0x1b) ? undefined : decodeUtf8(bytes);
+      return text ?? decodePartText(bytes, charset);
+    },
+  };
 }
 
 function toRow(message: GmailMessage, internalDate: Date, observedAt: Date): MessageRow {

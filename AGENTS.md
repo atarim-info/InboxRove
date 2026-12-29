@@ -73,7 +73,10 @@ InboxRove only reads mail. The IMAP connector may send only these commands:
 - `UID FETCH`, only with these items:
   - `BODY.PEEK[HEADER.FIELDS (...)]`
   - `BODY.PEEK[TEXT]<0.2048>` or `BODY.PEEK[1]<0.2048>`, for the plain-text snippet
+  - `BODY.PEEK[TEXT]<0.524288>`, for the full text of one message, only when the owner opens this message
   - `FLAGS`, `INTERNALDATE`, `RFC822.SIZE`, `UID`, `ENVELOPE`, `X-GM-MSGID`
+
+The owner approved the full text on 2026-12-29. Show it as plain text only. Delete the copy after one hour. Never put it in a log or a backup.
 
 These are forbidden:
 
@@ -86,13 +89,14 @@ A command that is on neither list is also forbidden. Ask before you add one.
 
 ## Read-only Gmail API calls
 
-The Gmail connector also only reads mail. It uses the `gmail.readonly` scope. The narrower scope `gmail.metadata` gave no snippets for a real account (task E0), so the owner approved `gmail.readonly` on 2026-12-28. This scope can read full messages. So the rule for `format=metadata` below is important.
+The Gmail connector also only reads mail. It uses the `gmail.readonly` scope. The narrower scope `gmail.metadata` gave no snippets for a real account (task E0), so the owner approved `gmail.readonly` on 2026-12-28. This scope can read full messages. So the rules for `format` below are important.
 
 The connector may call only these Gmail API methods:
 
 - `users.getProfile`
 - `users.messages.list`
 - `users.messages.get`, with `format=metadata`
+- `users.messages.get`, with `format=full`, only when the owner opens this message (approved on 2026-12-29)
 - `users.history.list`
 - `users.labels.list` and `users.labels.get`
 

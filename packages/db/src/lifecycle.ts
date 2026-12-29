@@ -25,6 +25,7 @@ interface AccountDataDoc extends OwnedDoc {
 const ACCOUNT_DATA = [
   COLLECTIONS.mailMessage,
   COLLECTIONS.messageIdentity,
+  COLLECTIONS.messageText,
   COLLECTIONS.syncCheckpoint,
   COLLECTIONS.syncStage,
 ] as const;

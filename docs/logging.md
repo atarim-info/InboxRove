@@ -6,7 +6,7 @@ All applications (`@inboxrove/api`, `@inboxrove/worker`) use the shared `pino` l
 
 Every log call sanitizes both structured fields and message strings before output:
 
-- **Keys redacted to `[REDACTED]`:** `password`, `appPassword`, `secret`, `token`, `accessToken`, `refreshToken`, `authorization`, `cookie`, `cursor`, `continuation`, `opaqueCursor`, `subject`, `address`, `email`, `from`, `to`, `cc`, `bcc`, `recipient`, `sender`, `rawHeaders`, `headers`, `snippet`, `body`, and `fullBody`.
+- **Keys redacted to `[REDACTED]`:** `password`, `appPassword`, `secret`, `token`, `accessToken`, `refreshToken`, `authorization`, `cookie`, `cursor`, `continuation`, `opaqueCursor`, `subject`, `address`, `email`, `from`, `to`, `cc`, `bcc`, `recipient`, `sender`, `rawHeaders`, `headers`, `snippet`, `text`, `body`, and `fullBody`.
 - **String patterns redacted to `[REDACTED]`:** OAuth query parameters (`code`, `state`, `access_token`, `refresh_token`, `id_token`, `client_secret`), `Bearer <token>` headers, and email-address patterns.
 
 ## Metrics

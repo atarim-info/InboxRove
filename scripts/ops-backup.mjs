@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
-import { prepareBackup } from "../packages/db/dist/index.js";
+import { COLLECTIONS, prepareBackup } from "../packages/db/dist/index.js";
 import { readMongoUri, runMongoTool } from "./mongo-tools.mjs";
 
 const mongoUri = readMongoUri();
@@ -22,9 +22,14 @@ mkdirSync(dirname(outFile), { recursive: true });
 const output = openSync(partialFile, "w", 0o600);
 let succeeded;
 try {
-  succeeded = runMongoTool("mongodump", mongoUri, [`--db=${dbName}`, "--gzip", "--archive"], {
-    output,
-  });
+  const options = [
+    `--db=${dbName}`,
+    // InboxRove keeps the text of an opened message for one hour only, so no backup has it.
+    `--excludeCollection=${COLLECTIONS.messageText}`,
+    "--gzip",
+    "--archive",
+  ];
+  succeeded = runMongoTool("mongodump", mongoUri, options, { output });
 } finally {
   closeSync(output);
 }

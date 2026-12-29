@@ -28,6 +28,7 @@ const ACCOUNT_DATA_COLLECTIONS = [
   COLLECTIONS.mailCredential,
   COLLECTIONS.mailMessage,
   COLLECTIONS.messageIdentity,
+  COLLECTIONS.messageText,
   COLLECTIONS.syncCheckpoint,
   COLLECTIONS.syncStage,
 ] as const;
@@ -155,6 +156,8 @@ export async function reconcileRestoredDatabase(
 ): Promise<ReconcileResult> {
   // The backup can hold sessions that ended later. The owner signs in again.
   await db.collection(COLLECTIONS.ownerSession).deleteMany({});
+  // A backup has no texts of opened messages. The ones that are here belong to the replaced data.
+  await db.collection(COLLECTIONS.messageText).deleteMany({});
 
   let ledger: DeletionLedgerFile | null;
   try {

@@ -13,6 +13,24 @@ If the worker stops in the middle, the next worker continues with the stored pos
 
 The first pass is a baseline. It reads the messages of the last 30 days, 1,000 at most. It is silent: none of its messages count as new. InboxRove also starts a baseline when the server does not accept the old position any more, for example after a new UIDVALIDITY number.
 
+## The full text of a message
+
+The sync reads only the start of each text. When you open a message, InboxRove reads its full text:
+
+1. The web page asks the API for the text, after the message is open for 0.4 seconds.
+2. The API stores the request. It does not connect to the provider itself.
+3. The worker looks for requests each second. It reads this one message from the provider.
+4. The web page shows the text as plain text.
+
+These rules apply:
+
+- The message stays unread at the provider.
+- InboxRove deletes its copy one hour after it read the text. MongoDB does this about once each minute, and the API does not give an older text. A backup and the log do not have the text.
+- InboxRove reads no attachments and no pictures. It changes HTML to plain text, so addresses behind links are not visible.
+- With IMAP, it reads the first 512 KiB of the message. It shows 200,000 characters at most. The page tells you when the end is missing.
+- It does not read a text from an account that is paused, that needs a new sign-in, or that the provider asked to wait.
+- A failure does not change the health of the account. Select "Try again" to ask again.
+
 ## Health of an account
 
 ```mermaid

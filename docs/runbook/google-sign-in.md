@@ -4,7 +4,7 @@ With this function, a Gmail account needs no app password. You sign in on the pa
 
 You must register InboxRove at Google one time. The registration is yours: InboxRove has no common one. All your Gmail and Google Workspace accounts can use the same registration.
 
-InboxRove asks for one permission, `gmail.readonly`. It cannot send, change or delete mail. Google also permits full messages and attachments with it, but InboxRove asks only for headers, labels and the short text preview. The key in InboxRove is encrypted. Keep `vault.key` secret, because a person with the key and the database can read your mail.
+InboxRove asks for one permission, `gmail.readonly`. It cannot send, change or delete mail. Google also permits full messages and attachments with it, but the sync asks only for headers, labels and the short text preview. InboxRove reads the full text of a message only when you open it. It never reads attachments. The key in InboxRove is encrypted. Keep `vault.key` secret, because a person with the key and the database can read your mail.
 
 ## Choose the type
 

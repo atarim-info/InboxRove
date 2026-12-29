@@ -239,8 +239,9 @@ export class ImapTestServer {
           const block = selectHeaders(mail.headers, names);
           values.push(`BODY[HEADER.FIELDS (${names.join(" ")})] {${block.length}}\r\n${block}`);
         }
-        if (/BODY\.PEEK\[TEXT\]/i.test(items)) {
-          const text = mail.body.slice(0, 2_048);
+        const length = /BODY\.PEEK\[TEXT\]<0\.(\d+)>/i.exec(items)?.[1];
+        if (length) {
+          const text = mail.body.slice(0, Number(length));
           values.push(`BODY[TEXT]<0> {${text.length}}\r\n${text}`);
         }
         return `* ${ordered.indexOf(uid) + 1} FETCH (${values.join(" ")})\r\n`;

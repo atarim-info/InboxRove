@@ -1,16 +1,21 @@
 import type { Account, Message } from "@inboxrove/api-types";
+import type { ApiClient } from "../api/client.js";
+import { Button } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { subjectText } from "./message-text.js";
+import { useMessageText, type TextState } from "./use-message-text.js";
 
 /** React shows each value as plain text. The sender controls these values, so keep it like this. */
 export function MessageDetails({
+  api,
   message,
   account,
 }: {
+  readonly api: ApiClient;
   readonly message: Message;
   readonly account: Account | undefined;
 }) {
-  const { from, to, subject, receivedAt, dateIsFallback, unread, messageId, snippet } = message;
+  const { from, to, subject, receivedAt, dateIsFallback, unread, messageId } = message;
   const rows: readonly (readonly [name: string, value: string])[] = [
     ["From", from || "—"],
     ["Account", account?.label ?? "—"],
@@ -41,21 +46,49 @@ export function MessageDetails({
           ))}
         </dl>
       </section>
-      <section aria-label="Mail text" className="px-3 py-3">
-        {snippet === null ? (
-          <p className="text-sm text-muted-foreground">
-            InboxRove cannot show the text of this message.
-          </p>
-        ) : (
-          <p dir="auto" className="max-w-prose leading-relaxed whitespace-pre-wrap wrap-anywhere">
-            {snippet}
-          </p>
-        )}
-        <p className="mt-3 text-xs text-muted-foreground">
-          InboxRove shows only the start of the text. To open a message here does not mark it as
-          read at the provider.
-        </p>
-      </section>
+      <MailText api={api} message={message} />
     </div>
   );
+}
+
+function MailText({ api, message }: { readonly api: ApiClient; readonly message: Message }) {
+  const { state, retry } = useMessageText(api, message.id);
+  // The start of the text is there already, so the owner can read during the wait.
+  const text = state.status === "ready" ? state.text : (message.snippet ?? "");
+  return (
+    <section
+      aria-label="Mail text"
+      aria-busy={state.status === "loading"}
+      className="px-3 py-3 text-sm"
+    >
+      {state.status === "failed" && (
+        <div
+          role="alert"
+          className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2"
+        >
+          <p>{`${state.reason}${text ? " You see only the start of the text." : ""}`}</p>
+          <Button onClick={retry}>Try again</Button>
+        </div>
+      )}
+      {text !== "" && (
+        <p
+          dir="auto"
+          className="max-w-prose text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
+        >
+          {text}
+        </p>
+      )}
+      <p role="status" className="mt-3 text-xs text-muted-foreground">
+        {noteFor(state, text)}
+      </p>
+    </section>
+  );
+}
+
+function noteFor(state: TextState, text: string): string {
+  if (state.status === "loading") return "Loading the full text…";
+  if (state.status === "failed") return "";
+  if (text === "") return "This message has no text that InboxRove can show.";
+  const cut = state.isCut ? "The message is very long, so its end is missing. " : "";
+  return `${cut}InboxRove shows no pictures and no attachments. To open a message here does not mark it as read at the provider.`;
 }

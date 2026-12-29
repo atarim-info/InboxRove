@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { extractSnippet } from "../src/snippet.js";
+import { readMessageText } from "@inboxrove/connector-contract";
+import { extractSnippet, parseMessage } from "../src/snippet.js";
 
 const bytes = (text: string): Buffer => Buffer.from(text, "latin1");
 const utf8 = (text: string): string => Buffer.from(text, "utf8").toString("latin1");
@@ -122,5 +123,31 @@ describe("extractSnippet", () => {
       }
     }
     expect(performance.now() - start).toBeLessThan(1_000);
+  });
+});
+
+describe("parseMessage", () => {
+  const read = ([headers, body]: [string, string], isCut = false) =>
+    readMessageText(parseMessage(bytes(headers), bytes(body), isCut));
+
+  it("reads the text parts, and leaves the attachments out", () => {
+    const message = multipart(
+      "mixed",
+      "Content-Type: text/plain\r\n\r\nFirst\r\nline",
+      "Content-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nFile",
+      "Content-Type: text/html\r\n\r\n<p>Last</p>",
+    );
+    expect(read(message)).toEqual({ text: "First\nline\n\nLast", isCut: false });
+  });
+
+  it("tells that the text is cut only when the cut is in the text", () => {
+    const [headers, body] = multipart(
+      "mixed",
+      "Content-Type: text/plain\r\n\r\nText",
+      "Content-Type: image/png\r\n\r\nPNG",
+    );
+    expect(read([headers, body.slice(0, -10)], true)).toEqual({ text: "Text", isCut: false });
+    const start = body.slice(0, body.indexOf("Text") + 2);
+    expect(read([headers, start], true)).toEqual({ text: "Te", isCut: true });
   });
 });

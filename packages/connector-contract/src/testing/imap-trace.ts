@@ -30,6 +30,13 @@ const UID_FETCH = new RegExp(
   "i",
 );
 
+/** The full text is permitted only for one message in each command. */
+function isPermittedFetch(line: string): boolean {
+  const fullText = /BODY\.PEEK\[TEXT\]<0\.524288>/i;
+  if (!fullText.test(line)) return UID_FETCH.test(line);
+  return /^UID FETCH \d+ /i.test(line) && UID_FETCH.test(line.replace(fullText, "UID"));
+}
+
 /**
  * Returns each command in the trace that the read-only list in AGENTS.md does not permit.
  * A trace has one command in each item, without its tag and with the secrets removed.
@@ -45,7 +52,7 @@ export function findForbiddenImapCommands(trace: readonly string[]): string[] {
       examined = false;
       return !permitted;
     }
-    if (first === "UID") return second !== "SEARCH" && !UID_FETCH.test(line);
+    if (first === "UID") return second !== "SEARCH" && !isPermittedFetch(line);
     return !ANY_ARGUMENTS.has(first);
   });
 }

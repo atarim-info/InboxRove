@@ -341,6 +341,24 @@ const CHECKS: readonly Check[] = [
     },
   },
   {
+    group: "baseline",
+    name: "reads the full text of one message, and does not mark it as read",
+    run: async (mailbox) => {
+      const lines = Array.from({ length: 2_000 }, (_, index) => `Line ${index} of the text`);
+      const long = { ...mail("long", hoursAgo(1)), body: lines.join("\r\n") };
+      const keys = await mailbox.deliver([mail("other", hoursAgo(2)), long]);
+      const connector = mailbox.connect();
+      const { epoch } = await baseline(connector);
+      const source = { sourceKey: at(keys, 1), sourceEpoch: epoch };
+      const answer = await mailbox.connect().readText(source);
+      assert.deepEqual(answer, { text: lines.join("\n"), isCut: false });
+      const { rows } = await baseline(connector);
+      assert.equal(rows.get(source.sourceKey)?.unread, true, "the message is read now");
+      await mailbox.remove(source.sourceKey);
+      assert.equal(await mailbox.connect().readText(source), undefined);
+    },
+  },
+  {
     group: "incremental",
     name: "finds no change when there is none",
     run: async (mailbox) => {

@@ -56,7 +56,7 @@ function isLost(error: unknown): boolean {
   return error instanceof LeaseLostError || error instanceof ScanReplacedError;
 }
 
-function toHealthCode(error: unknown): HealthCode {
+export function toHealthCode(error: unknown): HealthCode {
   if (!(error instanceof ConnectorError)) return "unavailable";
   // The pass already tried a new baseline, so the source has a problem.
   if (error.code === "cursor_invalid" || error.code === "cancelled") return "unavailable";

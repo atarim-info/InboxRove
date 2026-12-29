@@ -37,6 +37,10 @@ test("filters, searches, pages and opens messages without a change at the provid
     const details = page.getByRole("region", { name: "Mail details" });
     await expect(details.getByText(HTML_SUBJECT, { exact: true })).toBeVisible();
     await expect(details.getByText(`Text of ${HTML_SUBJECT}`)).toBeVisible();
+    await expect(details.getByText("InboxRove shows no pictures")).toBeVisible();
+    // Only the open message was read.
+    const fullReads = server.trace.filter((line) => line.includes("<0.524288>"));
+    expect(fullReads).toHaveLength(1);
     await expect(details.getByText("Unread at the provider")).toBeVisible();
     await expect(page).toHaveTitle("Messages – InboxRove");
     await expect(page.locator("main b, main script")).toHaveCount(0);

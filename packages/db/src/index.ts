@@ -104,6 +104,16 @@ export {
   publishScan,
   type Publication,
 } from "./publish.js";
+export {
+  findMessageText,
+  findTextProblem,
+  finishTextRequest,
+  requestMessageText,
+  type MessageTextState,
+  type TextClaim,
+  type TextProblem,
+} from "./message-text.js";
+export { claimTextRequest } from "./text-claim.js";
 export { decodeInt64, encodeInt64 } from "./int64.js";
 export { connectAndMigrate, migrateDatabase, readSchemaVersion } from "./migrate.js";
 export { ownerCollection, type OwnedDoc, type OwnerCollection } from "./owner-collection.js";

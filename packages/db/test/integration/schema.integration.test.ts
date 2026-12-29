@@ -58,10 +58,10 @@ describe("Database schema bootstrap integration", () => {
     });
 
     const first = await migrateDatabase(db);
-    expect(first).toEqual({ version: 14, applied: true });
+    expect(first).toEqual({ version: 15, applied: true });
 
     const second = await migrateDatabase(db);
-    expect(second).toEqual({ version: 14, applied: false });
+    expect(second).toEqual({ version: 15, applied: false });
 
     const verified = await verifyStartup(
       { readSchemaVersion: () => readSchemaVersion(db) },
@@ -73,7 +73,7 @@ describe("Database schema bootstrap integration", () => {
         ACK_TOKEN_SECRET: "a".repeat(32),
       },
     );
-    expect(verified.schemaVersion).toBe(14);
+    expect(verified.schemaVersion).toBe(15);
   });
 
   it("replaces the search index of an older version", async () => {

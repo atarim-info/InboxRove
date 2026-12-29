@@ -56,6 +56,7 @@ export default tseslint.config(
       "packages/db/src/freshness.ts",
       // The maintenance commands work on the whole database.
       "packages/db/src/backup.ts",
+      "packages/db/src/text-claim.ts",
       "packages/db/src/credential-rotation.ts",
       "packages/db/src/migrate.ts",
     ],

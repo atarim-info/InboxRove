@@ -60,6 +60,6 @@ describe("ImapConnector with the conformance suite", () => {
   ])("passes all checks %s", async (_name, condstore) => {
     const { passed, failures } = await runConformance(harnessFor(condstore));
     expect(failures).toEqual([]);
-    expect(passed).toHaveLength(20);
+    expect(passed).toHaveLength(21);
   });
 });

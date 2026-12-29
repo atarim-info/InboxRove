@@ -15,6 +15,7 @@ export function findForbiddenGmailRequests(trace: readonly string[]): string[] {
     const [, method = "", query = ""] = READ_REQUEST.exec(line) ?? [];
     if (method === "") return true;
     if (!method.startsWith("messages/")) return false;
-    return new URLSearchParams(query).getAll("format").join() !== "metadata";
+    const format = new URLSearchParams(query).getAll("format").join();
+    return format !== "metadata" && format !== "full";
   });
 }

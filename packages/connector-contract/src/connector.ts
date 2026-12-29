@@ -1,4 +1,5 @@
 import type { HealthCode } from "./errors.js";
+import type { MessageText } from "./message-text.js";
 
 /** The largest number of rows (upserts and removals together) in one page. */
 export const MAX_PAGE_ROWS = 100;
@@ -45,6 +46,9 @@ export interface MessageRow {
   readonly messageId?: string;
   readonly externalUrl?: string;
 }
+
+/** Where one stored message is at the provider. */
+export type MessageSource = Pick<MessageRow, "sourceKey"> & Pick<PageContent, "sourceEpoch">;
 
 export interface BaselineWindow {
   readonly days: number;
@@ -109,6 +113,13 @@ export interface MailConnector {
    * It rejects with `cursor_invalid` when the source epoch changed or the cursor is too old.
    */
   readPage(request: PageRequest): Promise<SyncPage>;
+
+  /**
+   * Reads the full text of one message, without attachments. Call it only when the owner opens the
+   * message. It does not mark the message as read. It returns undefined if the message is not
+   * there any more.
+   */
+  readText(message: MessageSource): Promise<MessageText | undefined>;
 
   /** Stops an active call and closes the connection. It never rejects. */
   closeOrCancel(): Promise<void>;

@@ -9,6 +9,8 @@ const READ_PATHS = [
   /^\/gmail\/v1\/users\/me\/messages$/,
   /^\/gmail\/v1\/users\/me\/history$/,
 ];
+/** `full` has the text of the message. Only `GmailConnector.readText()` asks for it. */
+const MESSAGE_FORMATS = new Set(["metadata", "full"]);
 const MESSAGE_PATH = /^\/gmail\/v1\/users\/me\/messages\/[\w-]+$/;
 
 /** Node.js error codes for a name without an address. */
@@ -45,7 +47,8 @@ export class GoogleClient {
     const url = new URL(path, API);
     for (const [name, value] of query) url.searchParams.append(name, value);
     const isMessage =
-      MESSAGE_PATH.test(url.pathname) && url.searchParams.getAll("format").join() === "metadata";
+      MESSAGE_PATH.test(url.pathname) &&
+      MESSAGE_FORMATS.has(url.searchParams.getAll("format").join());
     if (url.origin !== API || !(isMessage || READ_PATHS.some((item) => item.test(url.pathname)))) {
       throw new ForbiddenRequestError("This Gmail request is not on the read-only list");
     }
