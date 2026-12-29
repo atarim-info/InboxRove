@@ -3,9 +3,10 @@ import type { Account, Message } from "@inboxrove/api-types";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.js";
 import { sortAccounts } from "../src/components/MailboxList.js";
+import { COUNT_INTERVAL_MS } from "../src/tab/use-tab-icon.js";
 import { nextCheckText } from "../src/messages/StatusLine.js";
 import { senderName } from "../src/messages/message-text.js";
 
@@ -245,6 +246,53 @@ describe("Counts and colors", () => {
   ])("tells when the next check is: %j", (list, text) => {
     const shown = list.map((fields) => makeAccount("a", "Work", fields));
     expect(nextCheckText(shown, Date.parse("2026-12-26T10:00:00.000Z"))).toBe(text);
+  });
+});
+
+describe("Tab icon", () => {
+  const icon = () =>
+    decodeURIComponent(document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href ?? "");
+
+  it("shows the new messages of all accounts, until the owner acknowledges them", async () => {
+    open();
+    await expect.poll(icon).toContain(">3</text>");
+    await userEvent.click(await screen.findByRole("button", { name: /^Home/ }));
+    const button = await screen.findByRole("button", { name: /for this account/ });
+    expect(icon()).toContain(">3</text>");
+    newMail = newMail.map((item) => (item.accountId === "b" ? { ...item, newCount: 0 } : item));
+    await userEvent.click(button);
+    await expect.poll(icon).toContain(">2</text>");
+  });
+
+  it("counts new mail also while the tab is in the background", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    try {
+      open();
+      await expect.poll(icon).toContain(">3</text>");
+      visibility.mockReturnValue("hidden");
+      newMail = newMail.map((item) => ({ ...item, newCount: 70 }));
+      await vi.advanceTimersByTimeAsync(COUNT_INTERVAL_MS);
+      await expect.poll(icon).toContain(">99+</text>");
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("has no number without new mail and after the sign-out", async () => {
+    newMail = newMail.map((item) => ({ ...item, newCount: 0 }));
+    const { unmount } = open();
+    await screen.findByText("Subject 1");
+    expect(icon()).toMatch(/^data:image\/svg/);
+    expect(icon()).not.toContain("<text");
+    unmount();
+
+    newMail = newMail.map((item) => ({ ...item, newCount: 4 }));
+    open();
+    await expect.poll(icon).toContain(">8</text>");
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await expect.poll(icon).not.toContain("<text");
   });
 });
 
