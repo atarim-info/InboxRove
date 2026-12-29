@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.js";
 import { sortAccounts } from "../src/components/MailboxList.js";
-import { COUNT_INTERVAL_MS } from "../src/tab/use-tab-icon.js";
+import { COUNT_INTERVAL_MS } from "../src/tab/use-new-mail.js";
 import { nextCheckText } from "../src/messages/StatusLine.js";
 import { senderName } from "../src/messages/message-text.js";
 
@@ -147,13 +147,21 @@ describe("Message list", () => {
       .toEqual(["POST /api/accounts/a/refresh"]);
   });
 
+  it("permits a check only when the accounts are known", async () => {
+    open();
+    const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Check mail" });
+    expect(button.disabled).toBe(true);
+    await screen.findByText("Subject 1");
+    expect(button.disabled).toBe(false);
+  });
+
   it("names the accounts that can miss new mail", async () => {
     accounts = [
       makeAccount("a", "Work"),
       makeAccount("b", "Home", { health: { status: "failed", code: "timeout", isStale: true } }),
     ];
     open();
-    expect((await screen.findByRole("status")).textContent).toContain("Loading");
+    expect((await screen.findByText("Loading…")).role).toBe("status");
     expect(await screen.findByText(/can be missing for: Home \(Not working\)/)).toBeDefined();
     expect(screen.getByText("Subject 1")).toBeDefined();
   });
@@ -293,6 +301,86 @@ describe("Tab icon", () => {
     await expect.poll(icon).toContain(">8</text>");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await expect.poll(icon).not.toContain("<text");
+  });
+});
+
+describe("Notice of new mail", () => {
+  const notice = () => screen.getByRole("status", { name: "New mail" }).textContent;
+  const arrive = (counts: Record<string, number>) => {
+    newMail = newMail.map((item) => ({
+      ...item,
+      newCount: item.newCount + (counts[item.accountId] ?? 0),
+      publicationToken: `${item.publicationToken}+`,
+    }));
+  };
+  const permit = (permission: NotificationPermission) => {
+    const shown: { title: string; body?: string; tag?: string }[] = [];
+    class FakeNotification {
+      onclick: (() => void) | null = null;
+      static permission = permission;
+      static requestPermission = async () => (FakeNotification.permission = "granted");
+      constructor(title: string, { body, tag }: NotificationOptions) {
+        shown.push({ title, ...(body && { body }), ...(tag && { tag }) });
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    return shown;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("tells how many messages arrived in which mailbox since the last check", async () => {
+    const shown = permit("granted");
+    open();
+    await screen.findByText("Subject 1");
+    // The messages that are new at the start give no notice.
+    expect(notice()).toBe("");
+    expect(shown).toEqual([]);
+
+    arrive({ a: 3, b: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
+    await expect.poll(notice).toContain("New mail: 3 in Work, 1 in Home");
+    expect(shown).toEqual([
+      { title: "New mail", body: "3 in Work, 1 in Home", tag: "token-a+,token-b+" },
+    ]);
+
+    arrive({ b: 2 });
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
+    await expect.poll(notice).toContain("New mail: 2 in Home");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(notice()).toBe("");
+    expect(shown).toHaveLength(2);
+  });
+
+  it("gives no notice after an acknowledgement", async () => {
+    const shown = permit("granted");
+    open();
+    const button = await screen.findByRole("button", { name: /for all accounts/ });
+    newMail = newMail.map((item) => ({ ...item, newCount: 0 }));
+    await userEvent.click(button);
+    await expect.poll(() => screen.queryByRole("button", { name: /Acknowledge/ })).toBeNull();
+    expect(notice()).toBe("");
+    expect(shown).toEqual([]);
+  });
+
+  it("asks for the permission only after a click", async () => {
+    const shown = permit("default");
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Notify me" }));
+    await expect.poll(() => screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+    arrive({ a: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
+    await expect.poll(() => shown.map(({ body }) => body)).toEqual(["1 in Work"]);
+  });
+
+  it("still shows the notice in the page when the owner refused", async () => {
+    const shown = permit("denied");
+    open();
+    await screen.findByText("Subject 1");
+    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+    arrive({ a: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Check mail" }));
+    await expect.poll(notice).toContain("1 in Work");
+    expect(shown).toEqual([]);
   });
 });
 

@@ -1,5 +1,20 @@
 # Alerts
 
+There are two kinds: notifications of your browser, and alerts with ntfy.
+
+## Notifications in the browser
+
+When messages arrive, the web page shows a notice, for example "3 in Work, 1 in Home". It has the number for each mailbox, but no sender and no subject.
+
+To see it also as a notification of your computer, select "Notify me" in the toolbar, then permit it in the browser.
+
+- A tab of InboxRove must be open. It can be in the background.
+- Messages that arrived while no tab was open give no notification. The column "New" still counts them.
+- The browser permits this only for `https:` or `http://localhost`.
+- To stop it, change the permission for this site in the settings of your browser.
+
+## Alerts with ntfy
+
 InboxRove can send alerts to your phone or computer with [ntfy](https://docs.ntfy.sh/). ntfy is a small open-source service: a program sends a text to a topic, and each device that follows the topic shows it.
 
 An alert has only a generic text, for example "2 new messages in 1 account". It never has a sender, a subject, an address or an account name. The code accepts only numbers for the text.

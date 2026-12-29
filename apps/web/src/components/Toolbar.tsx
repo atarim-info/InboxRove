@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { NavLink } from "react-router";
 
 const TOOL_CLASS =
-  "flex min-w-14 cursor-pointer flex-col items-center gap-0.5 rounded-md border px-2 py-1 text-xs hover:bg-bar-accent";
+  "flex min-w-14 cursor-pointer flex-col items-center gap-0.5 rounded-md border px-2 py-1 text-xs hover:bg-bar-accent disabled:cursor-default disabled:opacity-50";
 
 export function ToolButton({
   icon,

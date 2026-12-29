@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorText } from "../api/error-text.js";
 import { ErrorNote } from "./controls.js";
+import { NotifyTool } from "../tab/NotifyTool.js";
 import { AccountsIcon, MessagesIcon, SignOutIcon } from "./icons.js";
 import { ToolButton, ToolLink } from "./Toolbar.js";
 
@@ -38,6 +39,7 @@ export function Shell({
         <ToolLink to="/accounts" icon={<AccountsIcon />}>
           Accounts
         </ToolLink>
+        <NotifyTool />
         <span className="ml-auto">
           <ToolButton icon={<SignOutIcon />} onClick={() => void signOut().catch(setSignOutError)}>
             Sign out

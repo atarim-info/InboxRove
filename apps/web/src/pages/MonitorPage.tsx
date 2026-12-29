@@ -136,6 +136,8 @@ export function MonitorPage({
         <>
           <ToolButton
             icon={<CheckMailIcon />}
+            // Before the first answer, no account is known, so a check would do nothing.
+            disabled={!data && error === null}
             onClick={() => void checkNow()}
             aria-busy={isRefreshing}
           >

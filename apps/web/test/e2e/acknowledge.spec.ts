@@ -24,6 +24,9 @@ test("counts new mail until the owner acknowledges it, also with an old second t
     await page.getByRole("button", { name: "Check mail" }).click();
     const mailbox = page.getByRole("button", { name: /^Work/ });
     await expect(mailbox).toContainText("2 new");
+    const notice = page.getByRole("status", { name: "New mail" });
+    await expect(notice).toContainText("2 in Work");
+    await notice.getByRole("button", { name: "Close" }).click();
 
     const oldTab = await page.context().newPage();
     await oldTab.goto("/");
