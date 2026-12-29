@@ -50,6 +50,8 @@ let newMail: {
   publicationToken: string;
 }[];
 let calls: string[];
+/** A test can hold the answer with the accounts. */
+let accountsGate: Promise<void> | undefined;
 
 let acknowledgeAnswer: () => Response;
 
@@ -57,7 +59,10 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const fakeFetch: typeof fetch = async (input, init) => {
   const call = `${init?.method ?? "GET"} ${String(input)}`;
   calls.push(call);
-  if (call === "GET /api/accounts") return json(200, { accounts });
+  if (call === "GET /api/accounts") {
+    await accountsGate;
+    return json(200, { accounts });
+  }
   if (call.endsWith("/refresh")) return json(202, { status: "scheduled" });
   if (call.endsWith("/acknowledgements")) {
     calls.push(String(init?.body));
@@ -93,6 +98,7 @@ beforeEach(() => {
   ];
   acknowledgeAnswer = () => json(200, { accountId: "a", newCount: 0 });
   calls = [];
+  accountsGate = undefined;
 });
 afterEach(cleanup);
 
@@ -148,9 +154,12 @@ describe("Message list", () => {
   });
 
   it("permits a check only when the accounts are known", async () => {
+    let release: () => void = () => undefined;
+    accountsGate = new Promise((resolve) => (release = resolve));
     open();
     const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Check mail" });
     expect(button.disabled).toBe(true);
+    release();
     await screen.findByText("Subject 1");
     expect(button.disabled).toBe(false);
   });
