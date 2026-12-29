@@ -5,6 +5,25 @@ import type { AccountCounts } from "../messages/load-messages.js";
 
 export type MailboxOrder = "name" | "domain";
 
+const ORDER_KEY = "inboxrove.mailbox-order";
+
+/** The order that the owner chose in this browser. Some privacy settings block the storage. */
+export function readOrder(): MailboxOrder {
+  try {
+    return localStorage.getItem(ORDER_KEY) === "name" ? "name" : "domain";
+  } catch {
+    return "domain";
+  }
+}
+
+export function saveOrder(order: MailboxOrder): void {
+  try {
+    localStorage.setItem(ORDER_KEY, order);
+  } catch {
+    // The order is then correct only until the next reload.
+  }
+}
+
 export function sortAccounts(accounts: readonly Account[], order: MailboxOrder): Account[] {
   const keyOf = ({ label }: Account): string => {
     const [name = "", domain = ""] = label.split("@");

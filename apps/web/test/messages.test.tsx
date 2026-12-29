@@ -113,7 +113,10 @@ beforeEach(() => {
   calls = [];
   accountsGate = undefined;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe("Message list", () => {
   it("shows the sender text as plain text in the list and in the details", async () => {
@@ -193,6 +196,29 @@ describe("Message list", () => {
       const area = await openFirst();
       expect(await area.findByText((content) => content.startsWith(note))).toBeDefined();
     });
+  });
+
+  it("sorts the mailboxes by domain, and keeps another choice after a reload", async () => {
+    accounts = [makeAccount("a", "ann@b.test"), makeAccount("b", "zoe@a.test")];
+    const names = async () => {
+      const list = await screen.findByRole("navigation", { name: "Mailboxes" });
+      await within(list).findByRole("button", { name: /ann@b/ });
+      return within(list)
+        .getAllByRole("button", { name: /@/ })
+        .map((item) => item.textContent.slice(0, 10));
+    };
+    open();
+    expect(await names()).toEqual(["zoe@a.test", "ann@b.test"]);
+    await userEvent.selectOptions(screen.getByLabelText("Sort mailboxes"), "By name");
+    expect(await names()).toEqual(["ann@b.test", "zoe@a.test"]);
+    cleanup();
+    open();
+    expect(await names()).toEqual(["ann@b.test", "zoe@a.test"]);
+
+    localStorage.setItem("inboxrove.mailbox-order", "other");
+    cleanup();
+    open();
+    expect(await names()).toEqual(["zoe@a.test", "ann@b.test"]);
   });
 
   it("sends the filters to the server, and waits until the owner stops typing", async () => {

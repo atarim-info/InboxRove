@@ -6,7 +6,13 @@ import { describeAccount } from "../accounts/account-state.js";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { CheckMailIcon, DetailsIcon } from "../components/icons.js";
-import { MailboxList, sortAccounts, type MailboxOrder } from "../components/MailboxList.js";
+import {
+  MailboxList,
+  readOrder,
+  saveOrder,
+  sortAccounts,
+  type MailboxOrder,
+} from "../components/MailboxList.js";
 import { Shell } from "../components/Shell.js";
 import { Splitter } from "../components/Splitter.js";
 import { ToolButton } from "../components/Toolbar.js";
@@ -41,7 +47,7 @@ export function MonitorPage({
   const [pageCount, setPageCount] = useState(1);
   const [selected, setSelected] = useState<Message | null>(null);
   const [hasDetails, setHasDetails] = useState(true);
-  const [order, setOrder] = useState<MailboxOrder>("name");
+  const [order, setOrder] = useState(readOrder);
   const [mailboxWidth, setMailboxWidth] = useState(280);
   const [detailsHeight, setDetailsHeight] = useState(40);
   const [isSending, setIsSending] = useState(false);
@@ -167,7 +173,11 @@ export function MonitorPage({
             <select
               aria-label="Sort mailboxes"
               value={order}
-              onChange={(event) => setOrder(event.target.value as MailboxOrder)}
+              onChange={(event) => {
+                const next = event.target.value as MailboxOrder;
+                setOrder(next);
+                saveOrder(next);
+              }}
               className="rounded border border-field bg-background px-1 text-xs"
             >
               <option value="name">By name</option>
