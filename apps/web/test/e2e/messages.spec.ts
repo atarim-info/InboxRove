@@ -33,7 +33,7 @@ test("filters, searches, pages and opens messages without a change at the provid
     await page.getByLabel("Unread").check();
     await expect(rows).toHaveCount(1);
 
-    await rows.first().getByRole("button").click();
+    await rows.first().getByRole("button", { name: HTML_SUBJECT }).click();
     const details = page.getByRole("region", { name: "Mail details" });
     await expect(details.getByText(HTML_SUBJECT, { exact: true })).toBeVisible();
     await expect(details.getByText(`Text of ${HTML_SUBJECT}`)).toBeVisible();
@@ -44,6 +44,18 @@ test("filters, searches, pages and opens messages without a change at the provid
     await expect(details.getByText("Unread at the provider")).toBeVisible();
     await expect(page).toHaveTitle("Messages – InboxRove");
     await expect(page.locator("main b, main script")).toHaveCount(0);
+
+    // The star is only in InboxRove, and it stays after a reload.
+    await rows.first().getByRole("button", { name: "Important" }).click();
+    await expect(details.getByRole("button", { name: "Important" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.reload();
+    await expect(rows).toHaveCount(100);
+    await page.getByRole("checkbox", { name: "Important" }).check();
+    await expect(rows).toHaveCount(1);
+    await rows.first().getByRole("button", { name: HTML_SUBJECT }).click();
 
     // A new check reads the state at the provider again. The message is still unread there.
     const signIns = server.signInCount;

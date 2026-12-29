@@ -92,6 +92,8 @@ export async function publishScan(
       account.health_code ?? null,
     );
 
+    const starred =
+      scan.mode === "baseline" ? await findStarred(db, session, lease) : new Set<string>();
     if (scan.mode === "baseline") {
       await messages(db, ownerId).deleteMany(
         {
@@ -113,7 +115,7 @@ export async function publishScan(
       [...rows.values()].map((row) => {
         const receipt = receipts.get(row.sourceKey);
         if (!receipt) throw new Error("A message has no receipt");
-        return messageUpdate(lease, scan.sourceEpoch, row, receipt);
+        return messageUpdate(lease, scan.sourceEpoch, row, receipt, starred);
       }),
       { session, ordered: false },
     );
@@ -208,11 +210,27 @@ async function saveReceipts(
   return { receipts, addedCount: missing.length };
 }
 
+/**
+ * The provider can give all messages new keys, for example after a change to the Google sign-in.
+ * A baseline then makes new copies, and the Message-ID tells which of them had a star.
+ */
+async function findStarred(
+  db: Db,
+  session: ClientSession,
+  { accountId, ownerId }: AccountLease,
+): Promise<ReadonlySet<string>> {
+  const found = await messages(db, ownerId)
+    .find({ account_id: accountId, is_important: true }, { session, projection: { message_id: 1 } })
+    .toArray();
+  return new Set(found.flatMap(({ message_id: id }) => (id === undefined ? [] : [id])));
+}
+
 function messageUpdate(
   { accountId }: AccountLease,
   sourceEpoch: string,
   row: MessageRow,
   receipt: Receipt,
+  starred: ReadonlySet<string>,
 ) {
   const optional = {
     snippet: row.snippet,
@@ -239,6 +257,8 @@ function messageUpdate(
         id: randomUUID(),
         first_observed_at: receipt.first_observed_at,
         first_seen_sequence: receipt.first_seen_sequence,
+        // An update never changes the star. Only the owner does.
+        ...(row.messageId !== undefined && starred.has(row.messageId) && { is_important: true }),
       },
     },
     upsert: true,

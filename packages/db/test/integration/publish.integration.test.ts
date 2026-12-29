@@ -9,6 +9,7 @@ import {
   ScanReplacedError,
   claimDueAccount,
   countNewMessages,
+  markImportant,
   migrateDatabase,
   findArrivals,
   publishScan,
@@ -187,6 +188,33 @@ describe("Publication", () => {
     expect(after).toMatchObject({ id: before?.id, unread: false });
     expect(after?.first_seen_sequence).toEqual(before?.first_seen_sequence);
     expect(after).not.toHaveProperty("snippet");
+  });
+
+  it("keeps the star of the owner when a message changes or gets a new key", async () => {
+    const mail = (key: string) => row(key, { messageId: `<${key}@example.test>` });
+    await publish({ mode: "baseline", upserts: [mail("1"), mail("2"), row("3")] });
+    const star = async (key: string) => {
+      const id = String((await message(key))?.id);
+      expect(await markImportant(db, "owner", id, true)).toMatchObject({ is_important: true });
+      expect(await markImportant(db, "other", id, false)).toBeNull();
+    };
+    await star("1");
+    await star("3");
+    await publish({ upserts: [row("1", { unread: false, messageId: "<1@example.test>" })] });
+    expect(await message("1")).toMatchObject({ unread: false, is_important: true });
+
+    // The other epoch has other keys for the same messages.
+    const moved = [
+      { ...mail("1"), sourceKey: "a" },
+      { ...mail("2"), sourceKey: "b" },
+      { ...row("3"), sourceKey: "c" },
+    ];
+    await publish({ mode: "baseline", epoch: "2", upserts: moved });
+    expect((await messages()).map((doc) => [doc.source_key, doc.is_important])).toEqual([
+      ["a", true],
+      ["b", undefined],
+      ["c", undefined],
+    ]);
   });
 
   it("does not make a message new again when it comes back", async () => {

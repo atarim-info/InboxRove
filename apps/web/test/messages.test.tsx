@@ -34,6 +34,7 @@ const makeMessage = (id: string, fields: Partial<Message> = {}): Message => ({
   subject: `Subject ${id}`,
   snippet: "The text",
   unread: false,
+  isImportant: false,
   isNew: false,
   messageId: null,
   externalUrl: null,
@@ -54,6 +55,7 @@ let calls: string[];
 let accountsGate: Promise<void> | undefined;
 
 let acknowledgeAnswer: () => Response;
+let starAnswer: (call: string, body: string) => Response;
 /** The answers to the requests for a full text, in order. The last one stays. */
 let textAnswers: MessageText[];
 const makeText = (fields: Partial<MessageText>): MessageText => ({
@@ -81,6 +83,7 @@ const fakeFetch: typeof fetch = async (input, init) => {
   if (call.endsWith("/text")) {
     return json(200, textAnswers.length > 1 ? textAnswers.shift() : textAnswers[0]);
   }
+  if (call.startsWith("PATCH /api/messages/")) return starAnswer(call, String(init?.body));
   if (call.startsWith("GET /api/messages")) {
     const query = new URL(String(input), "http://localhost").searchParams;
     const page = pages[query.get("cursor") ?? "first"];
@@ -110,6 +113,17 @@ beforeEach(() => {
     { accountId: "b", newCount: 1, unreadCount: 7, totalCount: 60, publicationToken: "token-b" },
   ];
   acknowledgeAnswer = () => json(200, { accountId: "a", newCount: 0 });
+  starAnswer = (call, body) => {
+    const { isImportant } = JSON.parse(body) as { isImportant: boolean };
+    const messages = (pages.first?.messages ?? []).map((item) =>
+      call.endsWith(`/${item.id}`) ? { ...item, isImportant } : item,
+    );
+    pages.first = { messages, nextCursor: null };
+    return json(
+      200,
+      messages.find(({ id }) => call.endsWith(`/${id}`)),
+    );
+  };
   textAnswers = [makeText({ status: "ready", text: "First line\n<b>Last line</b>" })];
   calls = [];
   accountsGate = undefined;
@@ -266,6 +280,58 @@ describe("Message list", () => {
       .poll(lastList)
       .toBe("GET /api/messages?limit=100&accountId=b&unread=true&q=invoice");
     expect(calls.filter((call) => call.includes("q=")).length).toBe(1);
+  });
+
+  describe("The star", () => {
+    const starIn = (area: HTMLElement) => within(area).getByRole("button", { name: "Important" });
+    const rowOf = async (text: string) => {
+      const list = screen.getByRole("region", { name: "Messages" });
+      return (await within(list).findByText(text)).closest("li") as HTMLElement;
+    };
+
+    it("marks a message in the list and in the details, and does not open it", async () => {
+      open();
+      await screen.findByText("Subject 1");
+      expect(starIn(await rowOf("Subject 1")).getAttribute("aria-pressed")).toBe("false");
+      await userEvent.click(starIn(await rowOf("Subject 1")));
+      await expect
+        .poll(async () => starIn(await rowOf("Subject 1")).getAttribute("aria-pressed"))
+        .toBe("true");
+      expect(starIn(await rowOf("Subject 2")).getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByText("Select a message to see its details.")).toBeDefined();
+
+      await userEvent.click(screen.getByText("Subject 1"));
+      const details = screen.getByRole("region", { name: "Mail details" });
+      expect(starIn(details).getAttribute("aria-pressed")).toBe("true");
+      // With the filter, the message leaves the list. The details still show the new state.
+      starAnswer = () => {
+        const [first, ...others] = pages.first?.messages ?? [];
+        pages.first = { messages: others, nextCursor: null };
+        return json(200, { ...first, isImportant: false });
+      };
+      await userEvent.click(starIn(details));
+      await expect.poll(() => starIn(details).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("filters the list, and explains an empty one", async () => {
+      open();
+      await screen.findByText("Subject 1");
+      pages.first = { messages: [], nextCursor: null };
+      await userEvent.click(screen.getByLabelText("Important", { selector: "input" }));
+      expect(await screen.findByText(/There are no important messages\. To mark/)).toBeDefined();
+      expect(lastList()).toBe("GET /api/messages?limit=100&important=true");
+      await userEvent.click(screen.getByRole("button", { name: "Show all messages" }));
+      await expect.poll(lastList).toBe("GET /api/messages?limit=100");
+    });
+
+    it("shows an error when the server refuses the star", async () => {
+      starAnswer = () =>
+        json(404, { code: "not_found", message: "", retryable: false, requestId: "" });
+      open();
+      await screen.findByText("Subject 1");
+      await userEvent.click(starIn(await rowOf("Subject 1")));
+      expect(await screen.findByRole("alert")).toBeDefined();
+    });
   });
 
   it("adds older messages, and loads all shown pages again at a refresh", async () => {

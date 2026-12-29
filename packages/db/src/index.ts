@@ -92,6 +92,7 @@ export {
   canUseGoogleSignIn,
   findAccount,
   findMessage,
+  markImportant,
   type ImapConfig,
   type MailAccountDoc,
   type MailMessageDoc,

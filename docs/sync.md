@@ -13,6 +13,15 @@ If the worker stops in the middle, the next worker continues with the stored pos
 
 The first pass is a baseline. It reads the messages of the last 30 days, 1,000 at most. It is silent: none of its messages count as new. InboxRove also starts a baseline when the server does not accept the old position any more, for example after a new UIDVALIDITY number.
 
+## Important messages
+
+You can mark a message with a star. The star is only in InboxRove.
+
+- InboxRove sends nothing to the provider. Gmail and other mail programs do not show the star.
+- A check for new mail does not change the star. It also stays when an account changes to the Google sign-in, if the message has a Message-ID.
+- A star does not keep a message longer. When a message leaves the 30 days or the 1,000 messages, its star goes too. The message stays at the provider.
+- A backup includes the stars.
+
 ## The full text of a message
 
 The sync reads only the start of each text. When you open a message, InboxRove reads its full text:

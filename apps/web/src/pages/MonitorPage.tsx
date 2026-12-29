@@ -60,7 +60,7 @@ export function MonitorPage({
   }, []);
   const clearFilter = () => {
     setSearchText("");
-    changeFilter({ search: "", isUnreadOnly: false });
+    changeFilter({ search: "", isUnreadOnly: false, isImportantOnly: false });
   };
 
   // Do not send a request for each key.
@@ -119,6 +119,21 @@ export function MonitorPage({
     const failed = results.find((result) => result.status === "rejected");
     if (failed) setActionError(failed.reason);
     setIsSending(false);
+    reload();
+  };
+
+  const star = async ({ id }: Message, isImportant: boolean) => {
+    setActionError(null);
+    try {
+      const changed = await api.request("updateMessage", {
+        params: { id },
+        body: { isImportant },
+      });
+      // With the filter, the open message can leave the list. The details still show its new state.
+      setSelected((current) => (current?.id === id ? changed : current));
+    } catch (err) {
+      setActionError(err);
+    }
     reload();
   };
 
@@ -221,6 +236,14 @@ export function MonitorPage({
               />
               Unread
             </label>
+            <label className="flex items-center gap-1.5 text-sm">
+              <input
+                type="checkbox"
+                checked={filter.isImportantOnly}
+                onChange={(event) => changeFilter({ isImportantOnly: event.target.checked })}
+              />
+              Important
+            </label>
             <input
               type="search"
               aria-label="Search sender, recipient or subject"
@@ -266,6 +289,7 @@ export function MonitorPage({
                         setSelected(next);
                         setHasDetails(true);
                       }}
+                      onStar={(item, isImportant) => void star(item, isImportant)}
                     />
                   ))}
                 </ul>
@@ -302,6 +326,7 @@ export function MonitorPage({
                     api={api}
                     message={message}
                     account={data?.accounts.find(({ id }) => id === message.accountId)}
+                    onStar={(item, isImportant) => void star(item, isImportant)}
                   />
                 ) : (
                   <p className="p-3 text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 16;
+export const CURRENT_SCHEMA_VERSION = 17;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -186,6 +186,7 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           message_id: { bsonType: "string" },
           external_url: { bsonType: "string" },
           unread: { bsonType: "bool" },
+          is_important: { bsonType: "bool" },
           first_seen_sequence: { bsonType: "long" },
         },
       },
@@ -212,6 +213,12 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
       {
         key: { owner_id: 1, account_id: 1, unread: 1 },
         name: "idx_message_unread_count",
+      },
+      {
+        key: { owner_id: 1, is_important: 1, received_at: -1, id: -1 },
+        name: "idx_message_important",
+        // Few messages are important, so the index is small.
+        partialFilterExpression: { is_important: true },
       },
       {
         key: { owner_id: 1, from: "text", to: "text", subject: "text" },

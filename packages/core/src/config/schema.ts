@@ -54,7 +54,7 @@ const ConfigSchema = z
       .optional(),
     MONGO_URI: z.string().trim().min(1),
     MONGO_DB_NAME: z.string().trim().min(1).default("inboxrove"),
-    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(16),
+    EXPECTED_SCHEMA_VERSION: z.coerce.number().int().positive().default(17),
     VAULT_KEY_FILE: z.string().trim().min(1),
     DELETION_LEDGER_FILE: z.string().trim().min(1).default("secrets/deletion-ledger.json"),
     SESSION_SECRET: z.string().trim().min(32),

@@ -392,6 +392,10 @@ paths:
           in: query
           description: Without this value, the list has read and unread messages.
           schema: { type: boolean }
+        - name: important
+          in: query
+          description: Finds only messages with a star, or only messages without one.
+          schema: { type: boolean }
         - name: q
           in: query
           description: >-
@@ -445,6 +449,7 @@ paths:
                     subject: Project news
                     snippet: The first draft is ready.
                     unread: true
+                    isImportant: false
                     isNew: true
                     messageId: <example@sender.test>
                     externalUrl: null
@@ -457,6 +462,7 @@ paths:
                     subject: "<b>Invoice</b> 42"
                     snippet: null
                     unread: false
+                    isImportant: false
                     isNew: false
                     messageId: <example@sender.test>
                     externalUrl: null
@@ -496,6 +502,45 @@ paths:
                 subject: Project news
                 snippet: The first draft is ready.
                 unread: true
+                isImportant: false
+                isNew: true
+                messageId: <example@sender.test>
+                externalUrl: null
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateMessage
+      summary: Adds or removes the star of a message.
+      description: The star is only in InboxRove. The message at the provider does not change.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [isImportant]
+              properties:
+                isImportant: { type: boolean }
+            example: { isImportant: true }
+      responses:
+        "200":
+          description: The changed message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example:
+                id: 9d1c0a52-3c6f-4a9e-8a53-1f1f6a2b0c01
+                accountId: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
+                receivedAt: "2026-11-10T11:58:00.000Z"
+                dateIsFallback: false
+                from: Ann Example <ann@sender.test>
+                to: alice@example.test
+                subject: Project news
+                snippet: The first draft is ready.
+                unread: true
+                isImportant: true
                 isNew: true
                 messageId: <example@sender.test>
                 externalUrl: null
@@ -770,6 +815,7 @@ components:
         - subject
         - snippet
         - unread
+        - isImportant
         - isNew
         - messageId
         - externalUrl
@@ -790,6 +836,9 @@ components:
         unread:
           type: boolean
           description: The state at the mail provider.
+        isImportant:
+          type: boolean
+          description: The star of the owner. It is only in InboxRove, not at the mail provider.
         isNew:
           type: boolean
           description: True until the owner acknowledges the account in InboxRove.

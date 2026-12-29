@@ -1,9 +1,11 @@
 import type { Account, Message } from "@inboxrove/api-types";
+import { useId } from "react";
 import type { ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { LinkedText } from "./LinkedText.js";
 import { subjectText } from "./message-text.js";
+import { StarButton } from "./StarButton.js";
 import { useMessageText, type TextState } from "./use-message-text.js";
 
 /** React shows each value as plain text. The sender controls these values, so keep it like this. */
@@ -11,12 +13,15 @@ export function MessageDetails({
   api,
   message,
   account,
+  onStar,
 }: {
   readonly api: ApiClient;
   readonly message: Message;
   readonly account: Account | undefined;
+  readonly onStar: (message: Message, isImportant: boolean) => void;
 }) {
   const { from, to, subject, receivedAt, dateIsFallback, unread, messageId } = message;
+  const subjectId = useId();
   const rows: readonly (readonly [name: string, value: string])[] = [
     ["From", from || "—"],
     ["Account", account?.label ?? "—"],
@@ -35,9 +40,16 @@ export function MessageDetails({
         aria-label="Mail header"
         className="border-b-2 border-border bg-background px-3 py-2 text-sm"
       >
-        <h2 dir="auto" className="mb-1 text-left text-base font-semibold wrap-anywhere">
-          {subjectText(subject)}
-        </h2>
+        <div className="mb-1 flex items-start gap-1">
+          <h2
+            id={subjectId}
+            dir="auto"
+            className="min-w-0 flex-1 text-left text-base font-semibold wrap-anywhere"
+          >
+            {subjectText(subject)}
+          </h2>
+          <StarButton message={message} describedBy={subjectId} onChange={onStar} />
+        </div>
         <dl className="grid gap-x-6 gap-y-0.5 @2xl:grid-cols-2">
           {rows.map(([name, value]) => (
             <div key={name} className="grid grid-cols-[5.5rem_minmax(0,1fr)]">

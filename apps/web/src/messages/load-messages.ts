@@ -5,10 +5,16 @@ export interface MessageFilter {
   /** Null for all accounts. */
   readonly accountId: string | null;
   readonly isUnreadOnly: boolean;
+  readonly isImportantOnly: boolean;
   readonly search: string;
 }
 
-export const NO_FILTER: MessageFilter = { accountId: null, isUnreadOnly: false, search: "" };
+export const NO_FILTER: MessageFilter = {
+  accountId: null,
+  isUnreadOnly: false,
+  isImportantOnly: false,
+  search: "",
+};
 
 /** The counts of one account, and the token that acknowledges exactly this state. */
 export type AccountCounts = Operations["listMessages"]["response"]["accounts"][number];
@@ -26,7 +32,7 @@ export interface LoadedMessages {
  */
 export async function loadMessages(
   api: ApiClient,
-  { accountId, isUnreadOnly, search }: MessageFilter,
+  { accountId, isUnreadOnly, isImportantOnly, search }: MessageFilter,
   pageCount: number,
   signal: AbortSignal,
 ): Promise<LoadedMessages> {
@@ -34,6 +40,7 @@ export async function loadMessages(
     limit: 100,
     ...(accountId !== null && { accountId }),
     ...(isUnreadOnly && { unread: true }),
+    ...(isImportantOnly && { important: true }),
     ...(search !== "" && { q: search }),
   };
   // The ID is the key, because a message can move between two requests.
