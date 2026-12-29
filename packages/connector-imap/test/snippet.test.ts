@@ -137,7 +137,7 @@ describe("parseMessage", () => {
       "Content-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nFile",
       "Content-Type: text/html\r\n\r\n<p>Last</p>",
     );
-    expect(read(message)).toEqual({ text: "First\nline\n\nLast", isCut: false });
+    expect(read(message)).toEqual({ text: "First\nline\n\nLast", isCut: false, links: [] });
   });
 
   it("reads a message whose lines end with LF only", () => {
@@ -147,7 +147,7 @@ describe("parseMessage", () => {
       "Content-Type: text/html\r\n\r\n<p>HTML</p>",
     );
     const withLf = (text: string) => text.replaceAll("\r\n", "\n");
-    expect(read([headers, withLf(body)])).toEqual({ text: "First\nline", isCut: false });
+    expect(read([headers, withLf(body)])).toEqual({ text: "First\nline", isCut: false, links: [] });
     expect(snippet(withLf(headers), withLf(body))).toBe("First line");
   });
 
@@ -170,8 +170,12 @@ describe("parseMessage", () => {
       "Content-Type: text/plain\r\n\r\nText",
       "Content-Type: image/png\r\n\r\nPNG",
     );
-    expect(read([headers, body.slice(0, -10)], true)).toEqual({ text: "Text", isCut: false });
+    expect(read([headers, body.slice(0, -10)], true)).toEqual({
+      text: "Text",
+      isCut: false,
+      links: [],
+    });
     const start = body.slice(0, body.indexOf("Text") + 2);
-    expect(read([headers, start], true)).toEqual({ text: "Te", isCut: true });
+    expect(read([headers, start], true)).toEqual({ text: "Te", isCut: true, links: [] });
   });
 });

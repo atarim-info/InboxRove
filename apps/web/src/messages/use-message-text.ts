@@ -24,7 +24,7 @@ const SLOW = "The text did not arrive. Check that the InboxRove worker runs.";
 
 export type TextState =
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly text: string; readonly isCut: boolean }
+  | ({ readonly status: "ready"; readonly text: string } & Pick<MessageText, "isCut" | "links">)
   | { readonly status: "failed"; readonly reason: string };
 
 const LOADING: TextState = { status: "loading" };
@@ -48,7 +48,7 @@ async function loadText(api: ApiClient, id: string, signal: AbortSignal): Promis
     answer = await api.request("getMessageText", { params: { id }, signal });
   }
   if (answer.status === "ready") {
-    return { status: "ready", text: answer.text ?? "", isCut: answer.isCut };
+    return { status: "ready", text: answer.text ?? "", isCut: answer.isCut, links: answer.links };
   }
   return { status: "failed", reason: PROBLEMS[answer.problem ?? "unavailable"] };
 }

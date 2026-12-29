@@ -32,4 +32,5 @@ export {
   readMessageText,
   type MailPart,
   type MessageText,
+  type TextLink,
 } from "./message-text.js";

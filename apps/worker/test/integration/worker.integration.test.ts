@@ -260,7 +260,12 @@ describe("Worker process", () => {
       return () => findMessageText(connection.db, OWNER, message.id, new Date());
     };
     const body = "First line\r\n\r\nPrivate last line";
-    const ready = { status: "ready", text: "First line\n\nPrivate last line", isCut: false };
+    const ready = {
+      status: "ready",
+      text: "First line\n\nPrivate last line",
+      isCut: false,
+      links: [],
+    };
 
     it("comes from IMAP, and the message stays unread", async () => {
       server.deliver([{ ...mail("First"), body }]);

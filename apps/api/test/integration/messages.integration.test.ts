@@ -223,7 +223,7 @@ describe("Message routes", () => {
   describe("The full text", () => {
     const ask = (id: string | undefined) =>
       app.inject({ method: "POST", url: `/api/messages/${id}/text`, headers });
-    const nothing = { text: null, isCut: false, problem: null };
+    const nothing = { text: null, isCut: false, links: [], problem: null };
 
     it("asks the worker one time, and then gives the text", async () => {
       const [message] = await add(testAccount(ownerId), [{}]);
@@ -236,7 +236,12 @@ describe("Message routes", () => {
 
       const claim = await claimTextRequest(connection.db, new Date());
       expect(claim?.message_id).toBe(message?.id);
-      const state = { status: "ready", text: "<b>One</b>\nTwo", isCut: true } as const;
+      const state = {
+        status: "ready",
+        text: "<b>One</b>\nTwo",
+        isCut: true,
+        links: [{ start: 11, end: 14, url: "https://a.test/" }],
+      } as const;
       if (claim) await finishTextRequest(connection.db, claim, state, new Date());
       expect((await get(url)).json()).toEqual({ ...state, problem: null });
       expect((await ask(message?.id)).json()).toEqual({ ...state, problem: null });

@@ -49,6 +49,7 @@ function toMessageText(state: MessageTextState): MessageText {
     status: state.status,
     text: state.status === "ready" ? state.text : null,
     isCut: state.status === "ready" && state.isCut,
+    links: state.status === "ready" ? [...state.links] : [],
     problem: state.status === "failed" ? state.problem : null,
   };
 }

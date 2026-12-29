@@ -264,7 +264,7 @@ describe("The full text", () => {
         { mimeType: "text/plain", filename: "a.txt", body: { attachmentId: "x" } },
       ],
     };
-    expect(await read(payload)).toEqual({ text: "Grüße\nAnn", isCut: false });
+    expect(await read(payload)).toEqual({ text: "Grüße\nAnn", isCut: false, links: [] });
     expect(google.trace.at(-1)).toMatch(/\/messages\/m\d+\?format=full$/);
   });
 
