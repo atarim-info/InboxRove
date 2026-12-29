@@ -116,6 +116,12 @@ describe("Message list", () => {
     expect(details.getByText(subject)).toBeDefined();
     expect(details.getByText("<b>bold</b>")).toBeDefined();
     expect(details.getByText("Work")).toBeDefined();
+    // The text is not in the area of the header.
+    const header = within(details.getByRole("region", { name: "Mail header" }));
+    const text = within(details.getByRole("region", { name: "Mail text" }));
+    expect(header.getByRole("heading", { name: subject })).toBeDefined();
+    expect(header.queryByText("<b>bold</b>")).toBeNull();
+    expect(text.getByText("<b>bold</b>").getAttribute("dir")).toBe("auto");
     expect(document.querySelector("main img, main script, main b")).toBeNull();
   });
 
