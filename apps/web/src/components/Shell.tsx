@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorText } from "../api/error-text.js";
+import { VERSION } from "../version.js";
 import { ErrorNote } from "./controls.js";
 import { NotifyTool } from "../tab/NotifyTool.js";
 import { AccountsIcon, MessagesIcon, SignOutIcon } from "./icons.js";
@@ -29,9 +30,15 @@ export function Shell({
     <div className="flex h-dvh flex-col">
       <title>{`${title} – InboxRove`}</title>
       <header className="flex flex-wrap items-center gap-x-1 border-b border-bar-border bg-bar px-2 py-1 text-bar-foreground">
-        <Link to="/" className="px-2 font-semibold">
-          InboxRove
-        </Link>
+        <div className="px-2">
+          <Link to="/" className="font-semibold">
+            InboxRove
+          </Link>
+          <p className="text-[0.6875rem] leading-tight opacity-80">
+            <span className="sr-only">Version </span>
+            {VERSION}
+          </p>
+        </div>
         {actions}
         <ToolLink to="/" icon={<MessagesIcon />}>
           Messages

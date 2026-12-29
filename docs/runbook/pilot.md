@@ -50,6 +50,7 @@ You can change two more values in the same way:
 2. Set the variables of the section above.
 3. Make the folder: `mkdir pilot-data`.
 4. Build the images: `docker compose --profile tools build`.
+   The web page shows the version below its name. To show also the commit ID (the exact state of the code), first set the variable `VITE_APP_COMMIT` to the result of `git rev-parse HEAD`.
 5. Create the secrets and the database: `docker compose run --rm tools /app/scripts/pilot-setup.mjs`.
 6. Copy `pilot-data/secrets/vault.key` to a safe place, for example a password manager. Without this file, nobody can decrypt your mail passwords.
 7. Create the owner: `docker compose run --rm tools /app/scripts/owner-provision.mjs`. Type a new password with at least 12 characters, two times.
@@ -95,13 +96,14 @@ A backup has private mail data. Do not keep it together with `vault.key`. No bac
 
 1. Make a backup, and copy it to another disk.
 2. Get the new code: `git pull`.
-3. Build the new images: `docker compose --profile tools build`.
-4. Run `docker compose stop api worker`.
-5. Run `docker compose run --rm tools /app/scripts/pilot-setup.mjs`. It keeps your secrets and migrates the database.
-6. Run `docker compose up -d --wait`.
-7. Open `http://localhost:3000/readyz`.
+3. If you use `VITE_APP_COMMIT`, set it to the new result of `git rev-parse HEAD`.
+4. Build the new images: `docker compose --profile tools build`.
+5. Run `docker compose stop api worker`.
+6. Run `docker compose run --rm tools /app/scripts/pilot-setup.mjs`. It keeps your secrets and migrates the database.
+7. Run `docker compose up -d --wait`.
+8. Open `http://localhost:3000/readyz`.
 
-To go back to the old version, get the old code, do steps 3 and 4, and then do the restore steps with the backup from step 1.
+To go back to the old version, get the old code, do steps 3, 4 and 5, and then do the restore steps with the backup from step 1.
 
 ## Change the credential key
 

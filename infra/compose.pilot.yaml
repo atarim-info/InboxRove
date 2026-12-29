@@ -52,6 +52,8 @@ services:
       context: ..
       dockerfile: infra/pilot/Dockerfile
       target: app
+      args:
+        VITE_APP_COMMIT: ${VITE_APP_COMMIT:-}
     user: ${PILOT_USER:-1000:1000}
     depends_on:
       mongo:

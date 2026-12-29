@@ -5,6 +5,8 @@ WORKDIR /app
 ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 COPY . .
+# The web page shows this commit ID. Without it, the page shows only the version number.
+ARG VITE_APP_COMMIT=""
 RUN pnpm install --frozen-lockfile && pnpm build && pnpm install --prod --frozen-lockfile
 
 FROM node:22.23.1-bookworm-slim AS app
