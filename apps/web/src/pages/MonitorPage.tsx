@@ -285,7 +285,7 @@ export function MonitorPage({
               />
               <section
                 aria-label="Mail details"
-                className="h-(--details) shrink-0 overflow-y-auto bg-card p-3"
+                className="h-(--details) shrink-0 overflow-y-auto bg-card"
               >
                 {message ? (
                   <MessageDetails
@@ -293,7 +293,7 @@ export function MonitorPage({
                     account={data?.accounts.find(({ id }) => id === message.accountId)}
                   />
                 ) : (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="p-3 text-sm text-muted-foreground">
                     Select a message to see its details.
                   </p>
                 )}
