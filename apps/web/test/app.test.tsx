@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.js";
+import { versionText } from "../src/version.js";
 
 const account: Account = {
   id: "account-1",
@@ -112,6 +113,21 @@ describe("App", () => {
 
     expect(await screen.findByLabelText("Password")).toBeDefined();
     expect(screen.queryByText("<b>Work</b> mail")).toBeNull();
+  });
+
+  it("shows the version below the name", async () => {
+    open("/accounts");
+    expect((await screen.findByText(/^\d+\.\d+\.\d+/)).textContent).toMatch(/^Version \d/);
+  });
+
+  it.each([
+    ["3f315ac", "1.2.3 · 3f315ac"],
+    ["3f315acc5b07aedff12ba6f46ff9fcc87cc353a6", "1.2.3 · 3f315ac"],
+    [undefined, "1.2.3"],
+    ["", "1.2.3"],
+    ["<b>main</b>", "1.2.3"],
+  ])("makes the version text for the commit %j", (commit, text) => {
+    expect(versionText("1.2.3", commit)).toBe(text);
   });
 
   it("signs out", async () => {
