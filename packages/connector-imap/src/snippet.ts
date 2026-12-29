@@ -29,7 +29,15 @@ function textParts(part: MailPart): MailPart[] {
 
 /** `isCut` is true when `body` is only the start of the message. */
 export function parseMessage(headers: Uint8Array, body: Uint8Array, isCut = false): MailPart {
-  return parsePart(headers, Buffer.from(body).toString("latin1"), isCut, 0);
+  // Some servers end the lines with LF only.
+  const text = Buffer.from(body).toString("latin1").replace(/\r?\n/g, "\r\n");
+  return parsePart(headers, text, isCut, 0);
+}
+
+/** For the log: the types of the message and its parts. The sender can write anything there. */
+export function partTypes(part: MailPart): string[] {
+  const type = /^[a-z]{1,20}\/[a-z0-9.+-]{1,60}$/.test(part.type) ? part.type : "other";
+  return [type, ...part.parts.flatMap(partTypes)].slice(0, 20);
 }
 
 /** In `body`, each character is one byte. */

@@ -305,6 +305,24 @@ describe("Worker process", () => {
       expect(account).toMatchObject({ health_code: null, lifecycle_state: "active" });
     });
 
+    it("logs why a message has no text, without its content", async () => {
+      const headers = `${mail("Private subject").headers}\r\nContent-Type: image/png`;
+      server.deliver([{ ...mail(""), headers, body: "PRIVATE" }]);
+      await addAccount("good", PASSWORD);
+      start();
+      await waitFor(async () => expect(await subjects()).toEqual(["Private subject"]));
+      const find = await ask();
+      await waitFor(async () => expect(await find()).toMatchObject({ status: "ready", text: "" }));
+      const entry = logs.find((line) => line.includes("no readable text"));
+      expect(JSON.parse(entry ?? "{}")).toMatchObject({
+        accountId: "good",
+        hasAnswer: true,
+        byteCount: 7,
+        partTypes: ["image/png"],
+      });
+      expect(logs.join("\n")).not.toMatch(/private/i);
+    });
+
     it("waits for the next worker when this one stops", async () => {
       server.deliver([mail("First")]);
       await addAccount("good", PASSWORD);

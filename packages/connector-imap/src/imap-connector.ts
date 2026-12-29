@@ -23,7 +23,7 @@ import {
   type ReadOnlyImapOptions,
 } from "./guarded-client.js";
 import { decodeState, encodeState, type ScanState } from "./scan-state.js";
-import { extractSnippet, parseMessage } from "./snippet.js";
+import { extractSnippet, parseMessage, partTypes } from "./snippet.js";
 import { formatUids } from "./uid-ranges.js";
 
 export interface ImapConnectorOptions extends ReadOnlyImapOptions {
@@ -32,6 +32,15 @@ export interface ImapConnectorOptions extends ReadOnlyImapOptions {
   readonly maxConnections: number;
   /** One limiter for the whole process. */
   readonly limiter: ConnectionLimiter;
+  /** Gets facts for the log when a message has no readable text. They have no mail content. */
+  readonly onNoText?: (facts: NoTextFacts) => void;
+}
+
+export interface NoTextFacts {
+  /** False when the server left the text out of its answer. */
+  readonly hasAnswer: boolean;
+  readonly byteCount: number;
+  readonly partTypes: readonly string[];
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -173,9 +182,18 @@ export class ImapConnector implements MailConnector {
       if (uidValidity === sourceEpoch) {
         for await (const message of client.fetch(sourceKey, TEXT_QUERY, { uid: true })) {
           if (String(message.uid) !== sourceKey) continue;
-          const body = message.bodyParts?.get("text") ?? Buffer.alloc(0);
+          const answer = message.bodyParts?.get("text");
+          const body = answer || Buffer.alloc(0);
           const isCut = body.length >= FULL_TEXT_BYTES;
-          result = readMessageText(parseMessage(message.headers ?? Buffer.alloc(0), body, isCut));
+          const parsed = parseMessage(message.headers ?? Buffer.alloc(0), body, isCut);
+          result = readMessageText(parsed);
+          if (result.text === "") {
+            this.options.onNoText?.({
+              hasAnswer: Boolean(answer),
+              byteCount: body.length,
+              partTypes: partTypes(parsed),
+            });
+          }
         }
       }
       return { result, isLast: true };
