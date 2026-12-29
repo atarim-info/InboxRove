@@ -149,7 +149,7 @@ async function keepHeartbeat(
 }
 
 async function createConnector(
-  { connection, readKeys, imap, gmail }: WorkerOptions,
+  { connection, readKeys, logger, imap, gmail }: WorkerOptions,
   limiter: ConnectionLimiter,
   { ownerId, accountId }: Pick<AccountLease, "ownerId" | "accountId">,
   /** Only the job with the lease can change the stored sign-in. */
@@ -189,5 +189,6 @@ async function createConnector(
     password: secret,
     maxConnections: preset?.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
     limiter,
+    onNoText: (facts) => logger.warn({ accountId, ...facts }, "A message has no readable text"),
   });
 }

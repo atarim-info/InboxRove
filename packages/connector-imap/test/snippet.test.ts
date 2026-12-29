@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readMessageText } from "@inboxrove/connector-contract";
-import { extractSnippet, parseMessage } from "../src/snippet.js";
+import { extractSnippet, parseMessage, partTypes } from "../src/snippet.js";
 
 const bytes = (text: string): Buffer => Buffer.from(text, "latin1");
 const utf8 = (text: string): string => Buffer.from(text, "utf8").toString("latin1");
@@ -138,6 +138,30 @@ describe("parseMessage", () => {
       "Content-Type: text/html\r\n\r\n<p>Last</p>",
     );
     expect(read(message)).toEqual({ text: "First\nline\n\nLast", isCut: false });
+  });
+
+  it("reads a message whose lines end with LF only", () => {
+    const [headers, body] = multipart(
+      "alternative",
+      "Content-Type: text/plain\r\n\r\nFirst\r\nline",
+      "Content-Type: text/html\r\n\r\n<p>HTML</p>",
+    );
+    const withLf = (text: string) => text.replaceAll("\r\n", "\n");
+    expect(read([headers, withLf(body)])).toEqual({ text: "First\nline", isCut: false });
+    expect(snippet(withLf(headers), withLf(body))).toBe("First line");
+  });
+
+  it("describes a message without its content", () => {
+    const [headers, body] = multipart(
+      "mixed",
+      "Content-Type: image/png; name=private.png\r\n\r\nPNG",
+      "Content-Type: private words\r\n\r\nText",
+    );
+    expect(partTypes(parseMessage(bytes(headers), bytes(body)))).toEqual([
+      "multipart/mixed",
+      "image/png",
+      "other",
+    ]);
   });
 
   it("tells that the text is cut only when the cut is in the text", () => {
