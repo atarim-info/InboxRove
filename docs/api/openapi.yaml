@@ -519,7 +519,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MessageText" }
-              example: { status: loading, text: null, isCut: false, problem: null }
+              example: { status: loading, text: null, isCut: false, links: [], problem: null }
         default: { $ref: "#/components/responses/Error" }
     get:
       operationId: getMessageText
@@ -534,6 +534,7 @@ paths:
                 status: ready
                 text: "Hello Alice,\n\nThe first draft is ready. Please read it before Friday.\n\nAnn"
                 isCut: false
+                links: [{ start: 18, end: 29, url: "https://example.test/draft" }]
                 problem: null
         default: { $ref: "#/components/responses/Error" }
 
@@ -723,7 +724,7 @@ components:
       type: object
       description: Show the text as plain text. The sender controls it.
       additionalProperties: false
-      required: [status, text, isCut, problem]
+      required: [status, text, isCut, links, problem]
       properties:
         status: { enum: [loading, ready, failed] }
         text:
@@ -734,6 +735,20 @@ components:
         isCut:
           type: boolean
           description: True when the message has more text than InboxRove reads.
+        links:
+          type: array
+          description: |
+            The web addresses in the text, in order and without an overlap. The positions are UTF-16
+            code units, as in JavaScript. The visible text can name another website, so show the
+            host of `url` too.
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end, url]
+            properties:
+              start: { type: integer, minimum: 0 }
+              end: { type: integer, minimum: 1 }
+              url: { type: string, description: Only http or https. }
         problem:
           description: Why the status is `failed`. In the other states it is null.
           oneOf:

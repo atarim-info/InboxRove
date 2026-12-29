@@ -351,7 +351,7 @@ const CHECKS: readonly Check[] = [
       const { epoch } = await baseline(connector);
       const source = { sourceKey: at(keys, 1), sourceEpoch: epoch };
       const answer = await mailbox.connect().readText(source);
-      assert.deepEqual(answer, { text: lines.join("\n"), isCut: false });
+      assert.deepEqual(answer, { text: lines.join("\n"), isCut: false, links: [] });
       const { rows } = await baseline(connector);
       assert.equal(rows.get(source.sourceKey)?.unread, true, "the message is read now");
       await mailbox.remove(source.sourceKey);

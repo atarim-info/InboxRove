@@ -60,6 +60,7 @@ const makeText = (fields: Partial<MessageText>): MessageText => ({
   status: "loading",
   text: null,
   isCut: false,
+  links: [],
   problem: null,
   ...fields,
 });
@@ -186,6 +187,41 @@ describe("Message list", () => {
       await userEvent.click(area.getByRole("button", { name: "Try again" }));
       await area.findByText(FULL);
       expect(area.queryByRole("alert")).toBeNull();
+    });
+
+    it("opens links in a new tab, and shows the real website", async () => {
+      const text = "Read https://a.test/x or Track it or bank.test or bad";
+      const link = (label: string, url: string) => {
+        const start = text.indexOf(label);
+        return { start, end: start + label.length, url };
+      };
+      textAnswers = [
+        makeText({
+          status: "ready",
+          text,
+          links: [
+            link("https://a.test/x", "https://a.test/x"),
+            link("Track it", "https://www.click.test/?id=1"),
+            link("bank.test", "https://evil.test/bank.test"),
+            link("bad", "javascript:alert(1)"),
+          ],
+        }),
+      ];
+      const area = await openFirst();
+      const links = await area.findAllByRole("link");
+      expect(links.map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
+        ["https://a.test/x", "https://a.test/x"],
+        ["Track it", "https://www.click.test/?id=1"],
+        ["bank.test", "https://evil.test/bank.test"],
+      ]);
+      for (const item of links) {
+        expect(item.getAttribute("target")).toBe("_blank");
+        expect(item.getAttribute("rel")).toBe("noopener noreferrer");
+      }
+      expect(links[0]?.parentElement?.textContent).toBe(
+        "Read https://a.test/x or Track it (click.test) or bank.test " +
+          "(Careful: this opens evil.test) or bad",
+      );
     });
 
     it.each([

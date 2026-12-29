@@ -76,7 +76,7 @@ InboxRove only reads mail. The IMAP connector may send only these commands:
   - `BODY.PEEK[TEXT]<0.524288>`, for the full text of one message, only when the owner opens this message
   - `FLAGS`, `INTERNALDATE`, `RFC822.SIZE`, `UID`, `ENVELOPE`, `X-GM-MSGID`
 
-The owner approved the full text on 2026-12-29. Show it as plain text only. Delete the copy after one hour. Never put it in a log or a backup.
+The owner approved the full text on 2026-12-29. Show it as plain text only, but web addresses can be links (approved on 2026-12-29). Load nothing from a link before the owner clicks it. Delete the copy after one hour. Never put it in a log or a backup.
 
 These are forbidden:
 

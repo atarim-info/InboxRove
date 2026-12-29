@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 15;
+export const CURRENT_SCHEMA_VERSION = 16;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -286,6 +286,19 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
           expires_at: { bsonType: "date" },
           text: { bsonType: "string" },
           is_cut: { bsonType: "bool" },
+          links: {
+            bsonType: "array",
+            items: {
+              bsonType: "object",
+              required: ["start", "end", "url"],
+              additionalProperties: false,
+              properties: {
+                start: { bsonType: "int" },
+                end: { bsonType: "int" },
+                url: { bsonType: "string" },
+              },
+            },
+          },
           problem: { bsonType: "string" },
         },
       },

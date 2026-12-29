@@ -2,6 +2,7 @@ import type { Account, Message } from "@inboxrove/api-types";
 import type { ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
+import { LinkedText } from "./LinkedText.js";
 import { subjectText } from "./message-text.js";
 import { useMessageText, type TextState } from "./use-message-text.js";
 
@@ -75,7 +76,7 @@ function MailText({ api, message }: { readonly api: ApiClient; readonly message:
           dir="auto"
           className="max-w-prose text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
         >
-          {text}
+          <LinkedText text={text} links={state.status === "ready" ? state.links : []} />
         </p>
       )}
       <p role="status" className="mt-3 text-xs text-muted-foreground">

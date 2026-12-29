@@ -26,7 +26,9 @@ These rules apply:
 
 - The message stays unread at the provider.
 - InboxRove deletes its copy one hour after it read the text. MongoDB does this about once each minute, and the API does not give an older text. A backup and the log do not have the text.
-- InboxRove reads no attachments and no pictures. It changes HTML to plain text, so addresses behind links are not visible.
+- InboxRove reads no attachments and no pictures. It changes HTML to plain text.
+- Links with `http` and `https` are clickable, and they open in a new tab. InboxRove loads nothing before you click. The real website is beside the text of a link. If the text names another website, you see a warning.
+- A newsletter can use a link that tells the sender about your click. InboxRove cannot prevent this.
 - With IMAP, it reads the first 512 KiB of the message. It shows 200,000 characters at most. The page tells you when the end is missing.
 - It does not read a text from an account that is paused, that needs a new sign-in, or that the provider asked to wait.
 - A failure does not change the health of the account. Select "Try again" to ask again.

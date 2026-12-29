@@ -1,4 +1,4 @@
-import type { HealthCode } from "@inboxrove/connector-contract";
+import type { HealthCode, MessageText } from "@inboxrove/connector-contract";
 import type { Db } from "mongodb";
 import type { MailAccountDoc, MailMessageDoc } from "./mail.js";
 import { ownerCollection, type OwnedDoc } from "./owner-collection.js";
@@ -23,12 +23,13 @@ export interface MessageTextDoc extends OwnedDoc {
   readonly expires_at: Date;
   readonly text?: string;
   readonly is_cut?: boolean;
+  readonly links?: MessageText["links"];
   readonly problem?: TextProblem;
 }
 
 export type MessageTextState =
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly text: string; readonly isCut: boolean }
+  | ({ readonly status: "ready" } & MessageText)
   | { readonly status: "failed"; readonly problem: TextProblem };
 
 /** A request that this worker took. */
@@ -41,8 +42,14 @@ const texts = (db: Db, ownerId: string) =>
 
 const expiryAfter = (now: Date): Date => new Date(now.getTime() + TEXT_LIFETIME_MS);
 
-function toState({ status, text = "", is_cut, problem }: MessageTextDoc): MessageTextState {
-  if (status === "ready") return { status, text, isCut: is_cut ?? false };
+function toState({
+  status,
+  text = "",
+  is_cut,
+  links = [],
+  problem,
+}: MessageTextDoc): MessageTextState {
+  if (status === "ready") return { status, text, isCut: is_cut ?? false, links };
   if (status === "failed") return { status, problem: problem ?? "unavailable" };
   return { status: "loading" };
 }
@@ -90,7 +97,7 @@ export async function requestMessageText(
           requested_at: now,
           expires_at: expiryAfter(now),
         },
-        $unset: { claimed_at: "", text: "", is_cut: "", problem: "" },
+        $unset: { claimed_at: "", text: "", is_cut: "", links: "", problem: "" },
       },
       { upsert: true },
     );
@@ -120,6 +127,7 @@ export async function finishTextRequest(
           status: "ready",
           text: state.text,
           is_cut: state.isCut,
+          links: state.links,
           expires_at: expiryAfter(now),
         }),
         ...(state.status === "failed" && { status: "failed", problem: state.problem }),

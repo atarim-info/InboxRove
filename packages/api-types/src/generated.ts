@@ -88,6 +88,13 @@ export type MessageText = {
   text: string | null;
   /** True when the message has more text than InboxRove reads. */
   isCut: boolean;
+  /** The web addresses in the text, in order and without an overlap. The positions are UTF-16 code units, as in JavaScript. The visible text can name another website, so show the host of `url` too. */
+  links: {
+    start: number;
+    end: number;
+    /** Only http or https. */
+    url: string;
+  }[];
   /** Why the status is `failed`. In the other states it is null. */
   problem: HealthCode | "account_not_active" | "message_missing" | null;
 };

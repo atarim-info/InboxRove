@@ -19,7 +19,12 @@ const NOW = new Date("2099-12-29T12:00:00.000Z");
 const at = (seconds: number): Date => new Date(NOW.getTime() + seconds * 1_000);
 const OWNER = "owner-1";
 const LOADING = { status: "loading" } as const;
-const READY = { status: "ready", text: "First\nSecond", isCut: false } as const;
+const READY = {
+  status: "ready",
+  text: "First\nhttps://a.test/",
+  isCut: false,
+  links: [{ start: 6, end: 21, url: "https://a.test/" }],
+} as const;
 
 describe("The text of an opened message", () => {
   let connection: DatabaseConnection;
@@ -81,6 +86,7 @@ describe("The text of an opened message", () => {
     // MongoDB deletes some seconds or minutes later. A new request does not wait for it.
     expect(await request("m1", at(3_660))).toEqual(LOADING);
     expect(await texts().findOne({ message_id: "m1" })).not.toHaveProperty("text");
+    expect(await texts().findOne({ message_id: "m1" })).not.toHaveProperty("links");
   });
 
   it("starts again after a failure, but not by itself", async () => {
