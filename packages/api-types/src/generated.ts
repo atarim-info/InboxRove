@@ -81,6 +81,17 @@ export type AccountSetup =
     }
   | { connectorKind: "gmail"; label: Label };
 
+/** Show the text as plain text. The sender controls it. */
+export type MessageText = {
+  status: "loading" | "ready" | "failed";
+  /** The text without attachments. Null until the status is `ready`. An empty text means that the message has no readable text. */
+  text: string | null;
+  /** True when the message has more text than InboxRove reads. */
+  isCut: boolean;
+  /** Why the status is `failed`. In the other states it is null. */
+  problem: HealthCode | "account_not_active" | "message_missing" | null;
+};
+
 /** Show every text as plain text. The sender controls it. */
 export type Message = {
   id: string;
@@ -188,6 +199,10 @@ export interface Operations {
   };
   /** Returns one message. It does not mark the message as read at the provider. */
   getMessage: { params: { id: string }; response: Message };
+  /** Asks for the full text of a message. Send it only when the owner opens the message. */
+  requestMessageText: { params: { id: string }; response: MessageText };
+  /** Returns the text after a request. Without a request in the last hour, it gives a 404. */
+  getMessageText: { params: { id: string }; response: MessageText };
 }
 
 export const OPERATIONS = {
@@ -208,4 +223,6 @@ export const OPERATIONS = {
   acknowledgeAccount: { method: "POST", path: "/api/accounts/{id}/acknowledgements" },
   listMessages: { method: "GET", path: "/api/messages" },
   getMessage: { method: "GET", path: "/api/messages/{id}" },
+  requestMessageText: { method: "POST", path: "/api/messages/{id}/text" },
+  getMessageText: { method: "GET", path: "/api/messages/{id}/text" },
 } as const satisfies Record<keyof Operations, { method: string; path: string }>;

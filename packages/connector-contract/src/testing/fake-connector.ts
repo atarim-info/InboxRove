@@ -7,10 +7,12 @@ import {
   type ConnectorCapabilities,
   type MailConnector,
   type MessageRow,
+  type MessageSource,
   type PageRequest,
   type SyncPage,
 } from "../connector.js";
 import { ConnectorError } from "../errors.js";
+import { readMessageText, type MessageText } from "../message-text.js";
 import type { ConformanceHarness, ConformanceMailbox, TestMail } from "./conformance.js";
 import { findForbiddenImapCommands } from "./imap-trace.js";
 
@@ -167,6 +169,15 @@ export class FakeImapConnector implements MailConnector {
     return next.pendingUids.length + next.pendingRemovals.length > 0
       ? { ...content, continuation: value }
       : { ...content, completedCursor: value, truncated: next.truncated };
+  }
+
+  async readText({ sourceKey, sourceEpoch }: MessageSource): Promise<MessageText | undefined> {
+    await this.openInbox();
+    if (sourceEpoch !== String(this.mailbox.uidValidity)) return undefined;
+    await this.send(`UID FETCH ${sourceKey} (UID BODY.PEEK[TEXT]<0.524288>)`);
+    const mail = this.mailbox.messages.get(Number(sourceKey));
+    const read = () => mail?.body ?? "";
+    return mail && readMessageText({ type: "text/plain", isAttachment: false, parts: [], read });
   }
 
   async closeOrCancel(): Promise<void> {

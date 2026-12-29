@@ -1,13 +1,16 @@
-import type { Message } from "@inboxrove/api-types";
+import type { Message, MessageText } from "@inboxrove/api-types";
 import {
   acknowledgeAccount,
   countNewMessagesOf,
   findAccount,
   findMessage,
+  findMessageText,
   listMessages,
+  requestMessageText,
   type MailAccountDoc,
   type MailMessageDoc,
   type MessagePosition,
+  type MessageTextState,
 } from "@inboxrove/db";
 import type { FastifyInstance } from "fastify";
 import { ID_PARAMS, ownerIdOf } from "./accounts.js";
@@ -41,10 +44,28 @@ function toMessage(doc: MailMessageDoc, account: MailAccountDoc): Message {
   };
 }
 
+function toMessageText(state: MessageTextState): MessageText {
+  return {
+    status: state.status,
+    text: state.status === "ready" ? state.text : null,
+    isCut: state.status === "ready" && state.isCut,
+    problem: state.status === "failed" ? state.problem : null,
+  };
+}
+
 export function registerMessages(
   app: FastifyInstance,
   { connection: { db }, ackTokenSecret }: Pick<AppOptions, "connection" | "ackTokenSecret">,
+  now: () => Date,
 ): void {
+  /** Both parts belong to this owner, and the account is not disconnected. */
+  const findOwned = async (ownerId: string, messageId: string) => {
+    const message = await findMessage(db, ownerId, messageId);
+    const account = message && (await findAccount(db, ownerId, message.account_id));
+    if (!account || account.lifecycle_state === "deleting") throw new ApiError("not_found");
+    return { message, account };
+  };
+
   const readCursor = (context: TokenContext, cursor: string): MessagePosition => {
     const position = readToken(ackTokenSecret, context, cursor) as [number, string] | undefined;
     if (!position) throw new ApiError("invalid_request");
@@ -100,11 +121,31 @@ export function registerMessages(
     "/api/messages/:id",
     { schema: { params: ID_PARAMS } },
     async (request) => {
-      const ownerId = ownerIdOf(request);
-      const message = await findMessage(db, ownerId, request.params.id);
-      const account = message && (await findAccount(db, ownerId, message.account_id));
-      if (!account || account.lifecycle_state === "deleting") throw new ApiError("not_found");
+      const { message, account } = await findOwned(ownerIdOf(request), request.params.id);
       return toMessage(message, account);
+    },
+  );
+
+  // Only the worker connects to the provider, so the text comes some seconds later.
+  app.post<{ Params: { id: string } }>(
+    "/api/messages/:id/text",
+    { schema: { params: ID_PARAMS } },
+    async (request, reply) => {
+      const { message, account } = await findOwned(ownerIdOf(request), request.params.id);
+      const state = await requestMessageText(db, message, account, now());
+      return reply.code(202).send(toMessageText(state));
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/api/messages/:id/text",
+    { schema: { params: ID_PARAMS } },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const { message } = await findOwned(ownerId, request.params.id);
+      const state = await findMessageText(db, ownerId, message.id, now());
+      if (!state) throw new ApiError("not_found");
+      return toMessageText(state);
     },
   );
 

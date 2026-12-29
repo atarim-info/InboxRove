@@ -289,6 +289,7 @@ export function MonitorPage({
               >
                 {message ? (
                   <MessageDetails
+                    api={api}
                     message={message}
                     account={data?.accounts.find(({ id }) => id === message.accountId)}
                   />

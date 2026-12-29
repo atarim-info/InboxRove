@@ -65,7 +65,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
   registerAccounts(app, { ...options, now });
   registerGoogleSignIn(app, { ...options, now });
-  registerMessages(app, options);
+  registerMessages(app, options, now);
   registerOperations(app, { connection, now });
   return app;
 }

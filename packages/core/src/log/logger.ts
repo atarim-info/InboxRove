@@ -41,6 +41,7 @@ const PINO_REDACT_PATHS = [
   "rawHeaders",
   "headers",
   "snippet",
+  "text",
   "*.password",
   "*.token",
   "*.cursor",

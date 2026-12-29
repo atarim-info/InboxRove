@@ -27,6 +27,7 @@ export const SENSITIVE_LOG_KEYS = new Set([
   "rawheaders",
   "headers",
   "snippet",
+  "text",
   "body",
   "fullbody",
 ]);

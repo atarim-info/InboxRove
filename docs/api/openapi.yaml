@@ -501,6 +501,42 @@ paths:
                 externalUrl: null
         default: { $ref: "#/components/responses/Error" }
 
+  /api/messages/{id}/text:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: requestMessageText
+      summary: Asks for the full text of a message. Send it only when the owner opens the message.
+      description: |
+        The worker reads the text from the provider, so the first answer is usually `loading`. It
+        does not mark the message as read. InboxRove deletes its copy after one hour. After a
+        failure, a new request tries again.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: The state of the text.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageText" }
+              example: { status: loading, text: null, isCut: false, problem: null }
+        default: { $ref: "#/components/responses/Error" }
+    get:
+      operationId: getMessageText
+      summary: Returns the text after a request. Without a request in the last hour, it gives a 404.
+      responses:
+        "200":
+          description: The state of the text.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageText" }
+              example:
+                status: ready
+                text: "Hello Alice,\n\nThe first draft is ready. Please read it before Friday.\n\nAnn"
+                isCut: false
+                problem: null
+        default: { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: inboxrove_session }
@@ -682,6 +718,28 @@ components:
           properties:
             connectorKind: { const: gmail }
             label: { $ref: "#/components/schemas/Label" }
+
+    MessageText:
+      type: object
+      description: Show the text as plain text. The sender controls it.
+      additionalProperties: false
+      required: [status, text, isCut, problem]
+      properties:
+        status: { enum: [loading, ready, failed] }
+        text:
+          type: [string, "null"]
+          description: |
+            The text without attachments. Null until the status is `ready`. An empty text means
+            that the message has no readable text.
+        isCut:
+          type: boolean
+          description: True when the message has more text than InboxRove reads.
+        problem:
+          description: Why the status is `failed`. In the other states it is null.
+          oneOf:
+            - $ref: "#/components/schemas/HealthCode"
+            - enum: [account_not_active, message_missing]
+            - type: "null"
 
     Message:
       type: object

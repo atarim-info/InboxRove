@@ -15,7 +15,7 @@ InboxRove is a planned client/server application with web and Android clients fo
 - Local new-message indicators with read-only provider behavior.
 - Android monitoring through the same backend; server monitoring continues when the app is closed.
 
-Full message reading, mailbox organization and sending are later phases. Android OS push alerts are a proposed follow-up, not a requirement for the first mobile monitor.
+You can read the full text of a message, without pictures and attachments. Mailbox organization and sending are later phases. Android OS push alerts are a proposed follow-up, not a requirement for the first mobile monitor.
 
 ## Project status
 

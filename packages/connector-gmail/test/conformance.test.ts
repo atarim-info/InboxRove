@@ -41,6 +41,6 @@ describe("GmailConnector with the conformance suite", () => {
   it("passes all checks", async () => {
     const { passed, failures } = await runConformance(harness);
     expect(failures).toEqual([]);
-    expect(passed).toHaveLength(20);
+    expect(passed).toHaveLength(21);
   });
 });

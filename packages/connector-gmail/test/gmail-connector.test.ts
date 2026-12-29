@@ -240,6 +240,51 @@ describe("Changes after the baseline", () => {
   });
 });
 
+describe("The full text", () => {
+  const data = (text: string, encoding: BufferEncoding = "utf8") => ({
+    data: Buffer.from(text, encoding).toString("base64url"),
+  });
+  const typed = (value: string) => [{ name: "Content-Type", value }];
+  const read = async (payload: object, connector = connect()) => {
+    const [id = ""] = google.deliver([{ ...mail("One"), payload }]);
+    return connector.readText({ sourceKey: id, sourceEpoch: "any" });
+  };
+
+  it("reads the text part, and leaves the attachments out", async () => {
+    const payload = {
+      mimeType: "multipart/mixed",
+      parts: [
+        {
+          mimeType: "multipart/alternative",
+          parts: [
+            { mimeType: "text/plain", filename: "", body: data("Grüße\r\nAnn") },
+            { mimeType: "text/html", filename: "", body: data("<p>Grüße</p>") },
+          ],
+        },
+        { mimeType: "text/plain", filename: "a.txt", body: { attachmentId: "x" } },
+      ],
+    };
+    expect(await read(payload)).toEqual({ text: "Grüße\nAnn", isCut: false });
+    expect(google.trace.at(-1)).toMatch(/\/messages\/m\d+\?format=full$/);
+  });
+
+  it("reads text in the old charset, and text that Google changed to UTF-8", async () => {
+    const headers = typed("text/plain; charset=windows-1251");
+    const part = { mimeType: "text/plain", headers };
+    const old = await read({ ...part, body: data("\xcf\xf0\xe8\xe2\xe5\xf2", "latin1") });
+    expect(old?.text).toBe("Привет");
+    expect((await read({ ...part, body: data("Привет") }))?.text).toBe("Привет");
+  });
+
+  it("does not use the code of a new sign-in", async () => {
+    const secret = signInCodeSecret({ code: "c", verifier: "v", redirectUri: REDIRECT });
+    const { clientId, clientSecret, fetch } = google;
+    const connector = new GmailConnector({ clientId, clientSecret, fetch, secret });
+    await expect(read({}, connector)).rejects.toMatchObject({ code: "unavailable" });
+    expect(google.trace).toEqual([]);
+  });
+});
+
 describe("The read-only guard", () => {
   const read = (path: string, query: [string, string][] = []) =>
     new GoogleClient({ fetch: google.fetch }).read(path, query, "t", new AbortController().signal);
@@ -247,7 +292,8 @@ describe("The read-only guard", () => {
   it.each([
     ["/gmail/v1/users/me/messages/send", []],
     ["/gmail/v1/users/me/messages/m1", []],
-    ["/gmail/v1/users/me/messages/m1", [["format", "full"]]],
+    ["/gmail/v1/users/me/messages/m1", [["format", "raw"]]],
+    ["/gmail/v1/users/me/messages/m1/attachments/a1", [["format", "full"]]],
     ["/gmail/v1/users/me/messages/m1/trash", [["format", "metadata"]]],
     ["/gmail/v1/users/me/drafts", []],
     ["/gmail/v1/users/me/settings/filters", []],
@@ -261,7 +307,7 @@ describe("The read-only guard", () => {
     const base = "https://gmail.googleapis.com/gmail/v1/users/me";
     const forbidden = [
       `POST ${base}/messages/send`,
-      `GET ${base}/messages/m1?format=full`,
+      `GET ${base}/messages/m1?format=raw`,
       `GET ${base}/messages/m1`,
       `GET ${base}/drafts`,
       `POST ${base}/watch`,

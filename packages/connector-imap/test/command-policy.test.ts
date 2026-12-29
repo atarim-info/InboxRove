@@ -84,6 +84,17 @@ describe("CommandPolicy", () => {
     expect(check("UID FETCH", [range, atom("FLAGS")])).toBe("UID FETCH 1:5,9,12:* (FLAGS)");
   });
 
+  it("permits the full text of one message only", () => {
+    const query = [atom("UID"), peek([atom("TEXT")], [0, 524_288])];
+    expect(check("UID FETCH", [{ type: "SEQUENCE", value: "12" }, query])).toBe(
+      "UID FETCH 12 (UID BODY.PEEK[TEXT]<0.524288>)",
+    );
+    for (const value of ["1:5", "1,2", "*", "12:*"]) {
+      const call = () => check("UID FETCH", [{ type: "SEQUENCE", value }, query]);
+      expect(call).toThrow(ForbiddenCommandError);
+    }
+  });
+
   it.each<[string, unknown]>([
     ["BODY[]", atom("BODY", { section: [] })],
     ["BODY[HEADER.FIELDS]", { ...headerFields("DATE"), value: "BODY" }],

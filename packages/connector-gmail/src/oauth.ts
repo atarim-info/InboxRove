@@ -5,8 +5,8 @@ import type { GoogleClient } from "./google-client.js";
 const AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 
 /**
- * The smallest scope that gives the snippet. It can read full messages too, but the client asks
- * only for metadata. InboxRove must not ask for another scope. See AGENTS.md.
+ * The smallest scope that gives the snippet and the text. The sync asks only for metadata. The
+ * client asks for a full message only when the owner opens it. InboxRove must not ask for another scope. See AGENTS.md.
  */
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
@@ -58,8 +58,11 @@ export interface TokenOptions {
   readonly clientSecret: string;
   /** The decrypted secret of the account. */
   readonly secret: string;
-  /** Stores a new secret in place of the old one. */
-  readonly saveSecret: (secret: string) => Promise<void>;
+  /**
+   * Stores a new secret in place of the old one. Without it, the connector cannot use the code of
+   * a new sign-in, because Google accepts that code only one time.
+   */
+  readonly saveSecret?: (secret: string) => Promise<void>;
 }
 
 /** Gives an access token. It is valid for about one hour, so it is only in memory. */
@@ -69,6 +72,7 @@ export async function getAccessToken(
   signal: AbortSignal,
 ): Promise<string> {
   const stored = JSON.parse(secret) as StoredSecret;
+  if (!saveSecret && !("refreshToken" in stored)) throw new ConnectorError("unavailable");
   const app = { client_id: clientId, client_secret: clientSecret };
   const grant: Record<string, string> =
     "refreshToken" in stored
@@ -90,7 +94,7 @@ export async function getAccessToken(
   // another scope. More than this scope is a defect.
   if (typeof scope === "string" && scope !== GMAIL_SCOPE) throw new ConnectorError("auth_failed");
   if (typeof refreshToken === "string") {
-    await saveSecret(JSON.stringify({ refreshToken }));
+    await saveSecret?.(JSON.stringify({ refreshToken }));
   } else if (!("refreshToken" in stored)) {
     throw new ConnectorError("auth_failed");
   }

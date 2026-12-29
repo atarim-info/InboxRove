@@ -1,6 +1,6 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;
 
 export const COLLECTIONS = {
   owner: "owner",
@@ -9,6 +9,7 @@ export const COLLECTIONS = {
   mailCredential: "mail_credential",
   mailMessage: "mail_message",
   messageIdentity: "message_identity",
+  messageText: "message_text",
   syncCheckpoint: "sync_checkpoint",
   syncStage: "sync_stage",
   deletionLedger: "deletion_ledger",
@@ -257,6 +258,43 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
         unique: true,
       },
       { key: { owner_id: 1, account_id: 1 }, name: "idx_identity_owner_account" },
+    ],
+  },
+  {
+    name: COLLECTIONS.messageText,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "owner_id",
+          "account_id",
+          "message_id",
+          "status",
+          "requested_at",
+          // Without this field, MongoDB never deletes the text.
+          "expires_at",
+        ],
+        additionalProperties: false,
+        properties: {
+          _id: {},
+          owner_id: { bsonType: "string" },
+          account_id: { bsonType: "string" },
+          message_id: { bsonType: "string" },
+          status: { enum: ["waiting", "reading", "ready", "failed"] },
+          requested_at: { bsonType: "date" },
+          claimed_at: { bsonType: "date" },
+          expires_at: { bsonType: "date" },
+          text: { bsonType: "string" },
+          is_cut: { bsonType: "bool" },
+          problem: { bsonType: "string" },
+        },
+      },
+    },
+    indexes: [
+      { key: { message_id: 1 }, name: "uid_text_message", unique: true },
+      { key: { owner_id: 1, account_id: 1 }, name: "idx_text_owner_account" },
+      { key: { status: 1, requested_at: 1 }, name: "idx_text_queue" },
+      { key: { expires_at: 1 }, name: "ttl_text_expiry", expireAfterSeconds: 0 },
     ],
   },
   {

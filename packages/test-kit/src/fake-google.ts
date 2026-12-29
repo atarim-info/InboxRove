@@ -6,6 +6,8 @@ export interface FakeGmailMail {
   readonly body: string;
   readonly receivedAt: Date;
   readonly unread: boolean;
+  /** The parts of the message in the format `full`. Without it, `body` is the only part. */
+  readonly payload?: object;
 }
 
 interface StoredMail extends FakeGmailMail {
@@ -172,6 +174,9 @@ export class FakeGoogle {
     const id = path.replace("messages/", "");
     const mail = this.mails.get(id);
     if (!mail) return json(404, { error: { code: 404 } });
+    if (url.searchParams.get("format") === "full") {
+      return json(200, { id, payload: mail.payload ?? plainPayload(mail) });
+    }
     const wanted = url.searchParams.getAll("metadataHeaders").map((name) => name.toLowerCase());
     return json(200, {
       id,
@@ -190,6 +195,13 @@ export class FakeGoogle {
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers });
+
+const plainPayload = (mail: FakeGmailMail) => ({
+  mimeType: "text/plain",
+  filename: "",
+  headers: headersOf(mail),
+  body: { data: Buffer.from(mail.body, "utf8").toString("base64url") },
+});
 
 const more = (first: number, rows: readonly unknown[]) =>
   rows.length > first + PAGE_SIZE ? { nextPageToken: String(first + PAGE_SIZE) } : {};

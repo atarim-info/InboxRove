@@ -71,7 +71,7 @@ describe("API contract (docs/api/openapi.yaml)", () => {
     const headers = { origin: ORIGIN, cookie, "x-csrf-token": csrfToken };
 
     const addObjectFor = async (path: string): Promise<string> => {
-      if (path === "/api/messages/{id}") return messageId;
+      if (path.startsWith("/api/messages/{id}")) return messageId;
       if (!path.startsWith("/api/accounts/")) throw new Error(`Add a test object for ${path}`);
       const setup = path.endsWith("/authorize")
         ? { connectorKind: "gmail", label: "Gmail" }

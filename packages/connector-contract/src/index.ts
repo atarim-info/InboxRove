@@ -10,6 +10,7 @@ export {
   type ConnectorCapabilities,
   type MailConnector,
   type MessageRow,
+  type MessageSource,
   type MetadataField,
   type PageRequest,
   type SyncPage,
@@ -21,3 +22,14 @@ export {
   readHeaderFields,
   type NormalizedHeaders,
 } from "./headers.js";
+export {
+  MAX_PART_DEPTH,
+  TEXT_LIMIT,
+  decodePartText,
+  decodeUtf8,
+  headerParameter,
+  htmlToText,
+  readMessageText,
+  type MailPart,
+  type MessageText,
+} from "./message-text.js";

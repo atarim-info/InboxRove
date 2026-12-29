@@ -24,6 +24,7 @@ import type { Notifier } from "@inboxrove/notify";
 import { createAccountJob } from "./account-job.js";
 import { systemClock } from "./clock.js";
 import { Scheduler } from "./scheduler.js";
+import { runTextReader } from "./text-reader.js";
 import { runWatchdog } from "./watchdog.js";
 
 /** The API calls the worker inactive after 60 seconds without a heartbeat. */
@@ -79,7 +80,7 @@ export function startWorker(options: WorkerOptions): RunningWorker {
     runJob: createAccountJob({
       connection,
       clock: systemClock,
-      connectorFor: (lease) => createConnector(options, limiter, lease),
+      connectorFor: (lease) => createConnector(options, limiter, lease, lease),
       onPublished: async ({ ownerId, accountId }) => {
         if (!alerts?.hasNewMailAlerts) return;
         try {
@@ -113,10 +114,22 @@ export function startWorker(options: WorkerOptions): RunningWorker {
   if (alerts && alerts.stoppedAfterMs > 0) {
     void runWatchdog({ ...alerts, db, clock: systemClock, onError: onAlertError }, stopping.signal);
   }
+  const textReader = runTextReader(
+    {
+      db,
+      clock: systemClock,
+      connectorFor: ({ owner_id: ownerId, account_id: accountId }) =>
+        createConnector(options, limiter, { ownerId, accountId }),
+      onFailure: ({ account_id: accountId }, code) =>
+        logger.warn({ accountId, code }, "Cannot read the text of a message"),
+      onError: (err) => logger.error({ err }, "The text reader failed"),
+    },
+    stopping.signal,
+  );
   return {
     stop: async () => {
       stopping.abort();
-      await Promise.all([scheduler.stop(), heartbeat]);
+      await Promise.all([scheduler.stop(), heartbeat, textReader]);
     },
   };
 }
@@ -138,10 +151,11 @@ async function keepHeartbeat(
 async function createConnector(
   { connection, readKeys, imap, gmail }: WorkerOptions,
   limiter: ConnectionLimiter,
-  lease: AccountLease,
+  { ownerId, accountId }: Pick<AccountLease, "ownerId" | "accountId">,
+  /** Only the job with the lease can change the stored sign-in. */
+  lease?: AccountLease,
 ): Promise<MailConnector> {
   const { db } = connection;
-  const { ownerId, accountId } = lease;
   const account = await findAccount(db, ownerId, accountId);
   const credential = await findCredential(db, ownerId, accountId);
   // Without a password, only the owner can solve the problem, as after a refused sign-in.
@@ -152,13 +166,15 @@ async function createConnector(
     return new GmailConnector({
       ...gmail,
       secret,
-      saveSecret: (value) =>
-        renewCredential(
-          connection,
-          lease,
-          encryptSecret(readKeys(), value, { ownerId, accountId }),
-          systemClock.now(),
-        ),
+      ...(lease && {
+        saveSecret: (value: string) =>
+          renewCredential(
+            connection,
+            lease,
+            encryptSecret(readKeys(), value, { ownerId, accountId }),
+            systemClock.now(),
+          ),
+      }),
     });
   }
   if (!account.imap_config) throw new ConnectorError("auth_failed");

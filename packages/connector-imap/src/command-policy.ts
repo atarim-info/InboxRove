@@ -38,6 +38,9 @@ const PLAIN_FETCH_ITEMS = new Set([
 
 const SNIPPET_SECTIONS = new Set(["TEXT", "1"]);
 const SNIPPET_RANGE = "0.2048";
+/** The most bytes of the full text. A command with this range can read only one message. */
+export const FULL_TEXT_BYTES = 524_288;
+const FULL_TEXT_ITEM = `BODY.PEEK[TEXT]<0.${FULL_TEXT_BYTES}>`;
 
 type Atom = Readonly<Record<string, unknown>>;
 
@@ -78,7 +81,8 @@ function fetchItemText(item: unknown): string | undefined {
   }
   if (SNIPPET_SECTIONS.has(part) && section.length === 1 && Array.isArray(partial)) {
     const range = partial.join(".");
-    return range === SNIPPET_RANGE ? `BODY.PEEK[${part}]<${range}>` : undefined;
+    const text = `BODY.PEEK[${part}]<${range}>`;
+    return range === SNIPPET_RANGE || text === FULL_TEXT_ITEM ? text : undefined;
   }
   return undefined;
 }
@@ -90,6 +94,7 @@ function fetchText(attributes: unknown): string | undefined {
   if (!isAtom(range) || !/^[0-9:*,]+$/.test(range.value)) return undefined;
   const items = (Array.isArray(query) ? query : [query]).map(fetchItemText);
   if (items.length === 0 || items.includes(undefined)) return undefined;
+  if (items.includes(FULL_TEXT_ITEM) && !/^\d+$/.test(range.value)) return undefined;
   return `${range.value} (${items.join(" ")})`;
 }
 

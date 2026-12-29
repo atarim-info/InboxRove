@@ -7,6 +7,8 @@ import {
   decodeInt64,
   migrateDatabase,
   provisionLocalOwner,
+  claimTextRequest,
+  finishTextRequest,
   type DatabaseConnection,
   type MailAccountDoc,
   type MailMessageDoc,
@@ -216,5 +218,42 @@ describe("Message routes", () => {
     expect(response.json()).toEqual((await list()).messages[0]);
     expect(response.json()).toMatchObject({ id: message?.id, snippet: "Text", isNew: true });
     expect(response.body).not.toMatch(/source_|owner|sequence/);
+  });
+
+  describe("The full text", () => {
+    const ask = (id: string | undefined) =>
+      app.inject({ method: "POST", url: `/api/messages/${id}/text`, headers });
+    const nothing = { text: null, isCut: false, problem: null };
+
+    it("asks the worker one time, and then gives the text", async () => {
+      const [message] = await add(testAccount(ownerId), [{}]);
+      const url = `/api/messages/${message?.id}/text`;
+      expect((await get(url)).statusCode).toBe(404);
+      const first = await ask(message?.id);
+      expect(first.statusCode).toBe(202);
+      expect(first.json()).toEqual({ status: "loading", ...nothing });
+      expect((await get(url)).json()).toEqual({ status: "loading", ...nothing });
+
+      const claim = await claimTextRequest(connection.db, new Date());
+      expect(claim?.message_id).toBe(message?.id);
+      const state = { status: "ready", text: "<b>One</b>\nTwo", isCut: true } as const;
+      if (claim) await finishTextRequest(connection.db, claim, state, new Date());
+      expect((await get(url)).json()).toEqual({ ...state, problem: null });
+      expect((await ask(message?.id)).json()).toEqual({ ...state, problem: null });
+      expect(await claimTextRequest(connection.db, new Date())).toBeNull();
+    });
+
+    it("gives a reason for a paused account", async () => {
+      const [message] = await add(testAccount(ownerId, { lifecycle_state: "paused" }), [{}]);
+      const answer = { ...nothing, status: "failed", problem: "account_not_active" };
+      expect((await ask(message?.id)).json()).toEqual(answer);
+    });
+
+    it("gives a 404 for a message of another owner", async () => {
+      const [message] = await add(testAccount(randomUUID()), [{}]);
+      expect((await ask(message?.id)).statusCode).toBe(404);
+      expect((await get(`/api/messages/${message?.id}/text`)).statusCode).toBe(404);
+      expect(await claimTextRequest(connection.db, new Date())).toBeNull();
+    });
   });
 });

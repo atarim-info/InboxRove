@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Account, Message } from "@inboxrove/api-types";
+import type { Account, Message, MessageText } from "@inboxrove/api-types";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -54,6 +54,15 @@ let calls: string[];
 let accountsGate: Promise<void> | undefined;
 
 let acknowledgeAnswer: () => Response;
+/** The answers to the requests for a full text, in order. The last one stays. */
+let textAnswers: MessageText[];
+const makeText = (fields: Partial<MessageText>): MessageText => ({
+  status: "loading",
+  text: null,
+  isCut: false,
+  problem: null,
+  ...fields,
+});
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const fakeFetch: typeof fetch = async (input, init) => {
@@ -67,6 +76,9 @@ const fakeFetch: typeof fetch = async (input, init) => {
   if (call.endsWith("/acknowledgements")) {
     calls.push(String(init?.body));
     return acknowledgeAnswer();
+  }
+  if (call.endsWith("/text")) {
+    return json(200, textAnswers.length > 1 ? textAnswers.shift() : textAnswers[0]);
   }
   if (call.startsWith("GET /api/messages")) {
     const query = new URL(String(input), "http://localhost").searchParams;
@@ -97,6 +109,7 @@ beforeEach(() => {
     { accountId: "b", newCount: 1, unreadCount: 7, totalCount: 60, publicationToken: "token-b" },
   ];
   acknowledgeAnswer = () => json(200, { accountId: "a", newCount: 0 });
+  textAnswers = [makeText({ status: "ready", text: "First line\n<b>Last line</b>" })];
   calls = [];
   accountsGate = undefined;
 });
@@ -123,6 +136,63 @@ describe("Message list", () => {
     expect(header.queryByText("<b>bold</b>")).toBeNull();
     expect(text.getByText("<b>bold</b>").getAttribute("dir")).toBe("auto");
     expect(document.querySelector("main img, main script, main b")).toBeNull();
+  });
+
+  describe("The full text", () => {
+    const textCalls = () => calls.filter((call) => call.endsWith("/text"));
+    const openFirst = async () => {
+      open();
+      const list = await screen.findByRole("region", { name: "Messages" });
+      const row = await within(list).findByRole("button", { name: /Subject 1/ });
+      expect(textCalls()).toEqual([]);
+      await userEvent.click(row);
+      return within(screen.getByRole("region", { name: "Mail text" }));
+    };
+    const FULL = /First line\s<b>Last line<\/b>/;
+
+    it("comes only for the open message, and replaces the start of the text", async () => {
+      textAnswers.unshift(makeText({}), makeText({}));
+      const area = await openFirst();
+      expect(area.getByText("The text")).toBeDefined();
+      expect(area.getByText("Loading the full text…")).toBeDefined();
+      const text = await area.findByText(FULL, undefined, { timeout: 5_000 });
+      expect(text.getAttribute("dir")).toBe("auto");
+      expect(text.className).toContain("whitespace-pre-wrap");
+      expect(area.queryByText("The text")).toBeNull();
+      expect(document.querySelector("main b")).toBeNull();
+      expect(textCalls()).toEqual([
+        "POST /api/messages/1/text",
+        "GET /api/messages/1/text",
+        "GET /api/messages/1/text",
+      ]);
+    });
+
+    it("does not read messages that the owner only passes", async () => {
+      await openFirst();
+      await userEvent.click(screen.getByRole("button", { name: /Subject 2/ }));
+      await screen.findByText(FULL);
+      expect(textCalls()).toEqual(["POST /api/messages/2/text"]);
+    });
+
+    it("shows the reason of a failure and the start of the text, and tries again", async () => {
+      textAnswers.unshift(makeText({ status: "failed", problem: "timeout" }));
+      const area = await openFirst();
+      const alert = await area.findByRole("alert");
+      expect(alert.textContent).toContain("The mail server did not answer in time.");
+      expect(area.getByText("The text")).toBeDefined();
+      await userEvent.click(area.getByRole("button", { name: "Try again" }));
+      await area.findByText(FULL);
+      expect(area.queryByRole("alert")).toBeNull();
+    });
+
+    it.each([
+      [{ text: "" }, "This message has no text that InboxRove can show."],
+      [{ text: "Long", isCut: true }, "The message is very long, so its end is missing."],
+    ])("explains %j", async (fields, note) => {
+      textAnswers = [makeText({ status: "ready", ...fields })];
+      const area = await openFirst();
+      expect(await area.findByText((content) => content.startsWith(note))).toBeDefined();
+    });
   });
 
   it("sends the filters to the server, and waits until the owner stops typing", async () => {

@@ -2,15 +2,19 @@ import {
   ConnectorError,
   MAX_PAGE_ROWS,
   normalizeHeaders,
+  readMessageText,
   type BaselineSession,
   type BaselineWindow,
   type ConnectionTestResult,
   type ConnectorCapabilities,
   type MailConnector,
   type MessageRow,
+  type MessageSource,
+  type MessageText,
   type PageRequest,
   type SyncPage,
 } from "@inboxrove/connector-contract";
+import { FULL_TEXT_BYTES } from "./command-policy.js";
 import type { ConnectionLimiter } from "./connection-limiter.js";
 import { toConnectorError } from "./error-map.js";
 import {
@@ -19,7 +23,7 @@ import {
   type ReadOnlyImapOptions,
 } from "./guarded-client.js";
 import { decodeState, encodeState, type ScanState } from "./scan-state.js";
-import { extractSnippet } from "./snippet.js";
+import { extractSnippet, parseMessage } from "./snippet.js";
 import { formatUids } from "./uid-ranges.js";
 
 export interface ImapConnectorOptions extends ReadOnlyImapOptions {
@@ -50,6 +54,12 @@ const FETCH_QUERY = {
   ],
   // The command guard permits only this range.
   bodyParts: [{ key: "TEXT", start: 0, maxLength: 2_048 }],
+};
+
+const TEXT_QUERY = {
+  uid: true,
+  headers: ["CONTENT-TYPE", "CONTENT-TRANSFER-ENCODING"],
+  bodyParts: [{ key: "TEXT", start: 0, maxLength: FULL_TEXT_BYTES }],
 };
 
 /** An open connection with its place in the limiter. */
@@ -153,6 +163,22 @@ export class ImapConnector implements MailConnector {
           : { ...content, continuation: value },
         isLast,
       };
+    });
+  }
+
+  async readText({ sourceKey, sourceEpoch }: MessageSource): Promise<MessageText | undefined> {
+    return this.withInbox(async ({ client, uidValidity }) => {
+      let result: MessageText | undefined;
+      // In another epoch, this UID is another message.
+      if (uidValidity === sourceEpoch) {
+        for await (const message of client.fetch(sourceKey, TEXT_QUERY, { uid: true })) {
+          if (String(message.uid) !== sourceKey) continue;
+          const body = message.bodyParts?.get("text") ?? Buffer.alloc(0);
+          const isCut = body.length >= FULL_TEXT_BYTES;
+          result = readMessageText(parseMessage(message.headers ?? Buffer.alloc(0), body, isCut));
+        }
+      }
+      return { result, isLast: true };
     });
   }
 

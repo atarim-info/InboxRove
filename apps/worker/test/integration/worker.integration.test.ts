@@ -10,13 +10,19 @@ import {
   createImapAccount,
   findAccount,
   findCredential,
+  findMessageText,
   listMessages,
   migrateDatabase,
   readHeartbeat,
   reconnectAccount,
+  requestMessageText,
   requestRefresh,
   type DatabaseConnection,
 } from "@inboxrove/db";
+import {
+  findForbiddenGmailRequests,
+  findForbiddenImapCommands,
+} from "@inboxrove/connector-contract/testing";
 import type { Alert } from "@inboxrove/notify";
 import { decryptSecret, encryptSecret } from "@inboxrove/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -241,6 +247,84 @@ describe("Worker process", () => {
     await refresh();
     expect(sent).toEqual([{ type: "new_mail", accountCount: 1, messageCount: 2 }]);
     expect(await findAccount(connection.db, OWNER, "good")).toMatchObject({ health_code: null });
+  });
+
+  describe("The text of an opened message", () => {
+    const ask = async () => {
+      const page = await listMessages(connection.db, OWNER, { limit: 1 });
+      const [message] = page?.messages ?? [];
+      if (!message) throw new Error("There is no message");
+      const account = await findAccount(connection.db, OWNER, message.account_id);
+      if (!account) throw new Error("There is no account");
+      await requestMessageText(connection.db, message, account, new Date());
+      return () => findMessageText(connection.db, OWNER, message.id, new Date());
+    };
+    const body = "First line\r\n\r\nPrivate last line";
+    const ready = { status: "ready", text: "First line\n\nPrivate last line", isCut: false };
+
+    it("comes from IMAP, and the message stays unread", async () => {
+      server.deliver([{ ...mail("First"), body }]);
+      await addAccount("good", PASSWORD);
+      start();
+      await waitFor(async () => expect(await subjects()).toEqual(["First"]));
+      expect(server.trace.join("\n")).not.toContain("524288");
+      const find = await ask();
+      await waitFor(async () => expect(await find()).toEqual(ready));
+      expect(findForbiddenImapCommands(server.trace)).toEqual([]);
+      const page = await listMessages(connection.db, OWNER, { limit: 1 });
+      expect(page?.messages[0]?.unread).toBe(true);
+      expect(logs.join("\n")).not.toContain("Private");
+    });
+
+    it("comes from Gmail", async () => {
+      const id = "gmail";
+      const secret = JSON.stringify({ refreshToken: google.refreshToken });
+      const credential = encryptSecret(KEYS, secret, { ownerId: OWNER, accountId: id });
+      const values = { connectorKind: "gmail", credential } as const;
+      google.deliver([{ ...mail("First"), body }]);
+      await createGmailAccount(connection.db, OWNER, { id, label: id }, new Date());
+      await reconnectAccount(connection, OWNER, id, 1, values, new Date());
+      start();
+      await waitFor(async () => expect(await subjects()).toEqual(["First"]));
+      expect(google.trace.join("\n")).not.toContain("format=full");
+      const find = await ask();
+      await waitFor(async () => expect(await find()).toEqual(ready));
+      expect(findForbiddenGmailRequests(google.trace)).toEqual([]);
+    });
+
+    it("gives a reason if the message is not there, and does not change the account", async () => {
+      const [uid = 0] = server.deliver([mail("First")]);
+      await addAccount("good", PASSWORD);
+      start();
+      await waitFor(async () => expect(await subjects()).toEqual(["First"]));
+      server.remove(uid);
+      const find = await ask();
+      const failed = { status: "failed", problem: "message_missing" };
+      await waitFor(async () => expect(await find()).toEqual(failed));
+      const account = await findAccount(connection.db, OWNER, "good");
+      expect(account).toMatchObject({ health_code: null, lifecycle_state: "active" });
+    });
+
+    it("waits for the next worker when this one stops", async () => {
+      server.deliver([mail("First")]);
+      await addAccount("good", PASSWORD);
+      start();
+      await waitFor(async () => expect(await subjects()).toEqual(["First"]));
+      server.silent = true;
+      const commands = server.trace.length;
+      const find = await ask();
+      const openedBefore = server.openConnections;
+      await waitFor(async () =>
+        expect(server.openConnections + server.trace.length).toBeGreaterThan(
+          openedBefore + commands,
+        ),
+      );
+      await worker?.stop();
+      expect(await find()).toEqual({ status: "loading" });
+      server.silent = false;
+      start();
+      await waitFor(async () => expect(await find()).toMatchObject({ status: "ready" }));
+    });
   });
 
   it("stops in a short time, and gives its leases back", async () => {
