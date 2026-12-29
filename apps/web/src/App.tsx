@@ -6,9 +6,11 @@ import { AddAccountPage } from "./pages/AddAccountPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { MonitorPage } from "./pages/MonitorPage.js";
 import { useSession } from "./session/use-session.js";
+import { useTabIcon } from "./tab/use-tab-icon.js";
 
 export function App({ fetch: fetchFunction }: { readonly fetch: typeof fetch }) {
   const { api, state, signIn, signOut, check } = useSession(fetchFunction);
+  const showCounts = useTabIcon(api, state.status === "signed-in");
   const location = useLocation();
 
   if (state.status === "loading") {
@@ -42,7 +44,7 @@ export function App({ fetch: fetchFunction }: { readonly fetch: typeof fetch }) 
   return (
     <Routes>
       <Route path="/login" element={<Navigate to={from} replace />} />
-      <Route path="/" element={<MonitorPage api={api} signOut={signOut} />} />
+      <Route path="/" element={<MonitorPage api={api} signOut={signOut} onCounts={showCounts} />} />
       <Route path="/accounts" element={<AccountsPage api={api} signOut={signOut} />} />
       <Route path="/accounts/new" element={<AddAccountPage api={api} signOut={signOut} />} />
       <Route

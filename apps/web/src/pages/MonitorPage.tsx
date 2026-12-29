@@ -11,7 +11,12 @@ import { Shell } from "../components/Shell.js";
 import { Splitter } from "../components/Splitter.js";
 import { ToolButton } from "../components/Toolbar.js";
 import { EmptyList } from "../messages/EmptyList.js";
-import { NO_FILTER, loadMessages, type MessageFilter } from "../messages/load-messages.js";
+import {
+  NO_FILTER,
+  loadMessages,
+  type AccountCounts,
+  type MessageFilter,
+} from "../messages/load-messages.js";
 import { MessageDetails } from "../messages/MessageDetails.js";
 import { MessageColumns, MessageRow } from "../messages/MessageRow.js";
 import { NewMailBar } from "../messages/NewMailBar.js";
@@ -24,9 +29,12 @@ const SEARCH_DELAY_MS = 300;
 export function MonitorPage({
   api,
   signOut,
+  onCounts,
 }: {
   readonly api: ApiClient;
   readonly signOut: () => Promise<void>;
+  /** Gets the counts of all accounts after each refresh. */
+  readonly onCounts: (counts: readonly AccountCounts[]) => void;
 }) {
   const [filter, setFilter] = useState(NO_FILTER);
   const [searchText, setSearchText] = useState("");
@@ -73,6 +81,10 @@ export function MonitorPage({
   );
   const { data, error, isRefreshing, refreshNow, reload } = useVisibleRefresh(load);
   useCheckPoll(data?.accounts, refreshNow);
+  const counts = data?.counts;
+  useEffect(() => {
+    if (counts) onCounts(counts);
+  }, [counts, onCounts]);
 
   const inFilter = ({ id }: Account) => filter.accountId === null || filter.accountId === id;
   const shownAccounts = data?.accounts.filter(inFilter) ?? [];

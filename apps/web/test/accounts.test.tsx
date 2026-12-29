@@ -32,6 +32,9 @@ const refuse = (status: number, code: string) =>
 const fakeFetch: typeof fetch = async (input, init) => {
   const call = `${init?.method ?? "GET"} ${String(input)}`;
   const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+  if (call.startsWith("GET /api/messages")) {
+    return json(200, { messages: [], nextCursor: null, accounts: [] });
+  }
   if (call.startsWith("GET")) {
     return call === "GET /api/accounts"
       ? json(200, { accounts })
