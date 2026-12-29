@@ -58,6 +58,15 @@ export const SignOutIcon = () => (
   </Icon>
 );
 
+export const StarIcon = ({ isOn }: { readonly isOn: boolean }) => (
+  <Icon className={`size-4 ${isOn ? "text-foreground" : "text-muted-foreground"}`}>
+    <path
+      d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z"
+      className={isOn ? "fill-brass" : ""}
+    />
+  </Icon>
+);
+
 /** A closed envelope for an unread message, and an open one for a read message. */
 export const EnvelopeIcon = ({ isOpen }: { readonly isOpen: boolean }) =>
   isOpen ? (

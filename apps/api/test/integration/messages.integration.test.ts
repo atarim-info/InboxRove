@@ -192,6 +192,52 @@ describe("Message routes", () => {
     ]);
   });
 
+  describe("The star", () => {
+    const star = (id: string | undefined, payload: object, sent = headers) =>
+      app.inject({ method: "PATCH", url: `/api/messages/${id}`, headers: sent, payload });
+
+    it("marks a message, and the filter finds it together with the other filters", async () => {
+      const first = testAccount(ownerId);
+      const second = testAccount(ownerId);
+      const [one, two] = await add(first, [
+        { subject: "One" },
+        { subject: "Two", unread: false },
+        { subject: "Three" },
+      ]);
+      const [four] = await add(second, [{ subject: "Four", received_at: new Date(START - 9e6) }]);
+      for (const message of [one, two, four]) {
+        const response = await star(message?.id, { isImportant: true });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.json()).toMatchObject({ id: message?.id, isImportant: true });
+      }
+      expect(await subjects({ important: "true" })).toEqual(["One", "Two", "Four"]);
+      expect(await subjects({ important: "false" })).toEqual(["Three"]);
+      expect(await subjects({ important: "true", unread: "true" })).toEqual(["One", "Four"]);
+      expect(await subjects({ important: "true", accountId: second.id })).toEqual(["Four"]);
+      expect(await subjects({ important: "true", q: "two" })).toEqual(["Two"]);
+
+      const { nextCursor } = await list({ important: "true", limit: "2" });
+      const cursor = String(nextCursor);
+      expect(await subjects({ important: "true", cursor })).toEqual(["Four"]);
+      expect((await get("/api/messages", { cursor })).statusCode).toBe(400);
+
+      expect((await star(one?.id, { isImportant: false })).json()).toMatchObject({
+        isImportant: false,
+      });
+      expect(await subjects({ important: "true" })).toEqual(["Two", "Four"]);
+    });
+
+    it("refuses a wrong body, a request without the token, and another owner", async () => {
+      const [message] = await add(testAccount(ownerId), [{}]);
+      const [foreign] = await add(testAccount(randomUUID()), [{}]);
+      expect((await star(message?.id, {})).statusCode).toBe(400);
+      const withoutToken = { ...headers, "x-csrf-token": "" };
+      expect((await star(message?.id, { isImportant: true }, withoutToken)).statusCode).toBe(403);
+      expect((await star(foreign?.id, { isImportant: true })).statusCode).toBe(404);
+      expect(await subjects({ important: "true" })).toEqual([]);
+    });
+  });
+
   it("does not find the text of a snippet", async () => {
     await add(testAccount(ownerId), [{ snippet: "hidden words" }]);
     expect(await subjects({ q: "hidden" })).toEqual([]);

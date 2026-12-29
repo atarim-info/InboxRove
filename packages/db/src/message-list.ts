@@ -14,6 +14,7 @@ export interface MessagePosition {
 export interface MessageQuery {
   readonly accountId?: string | undefined;
   readonly unread?: boolean | undefined;
+  readonly important?: boolean | undefined;
   /** Finds messages that have all these words in the sender, the recipients or the subject. */
   readonly text?: string | undefined;
   readonly after?: MessagePosition | undefined;
@@ -39,7 +40,7 @@ export interface MessagePage {
 export async function listMessages(
   db: Db,
   ownerId: string,
-  { accountId, unread, text, after, limit }: MessageQuery,
+  { accountId, unread, important, text, after, limit }: MessageQuery,
 ): Promise<MessagePage | null> {
   // The accounts come first. A publication after this point can add messages to the page, but
   // it cannot make the account sequence higher than what the owner sees.
@@ -53,7 +54,7 @@ export async function listMessages(
       db,
       ownerId,
       accounts.map(({ id }) => id),
-      { unread, text, after, limit: limit + 1 },
+      { unread, important, text, after, limit: limit + 1 },
     ),
     Promise.all(accounts.map((account) => countMessagesOf(db, account))),
   ]);
@@ -80,7 +81,7 @@ async function findMessages(
   db: Db,
   ownerId: string,
   accountIds: readonly string[],
-  { unread, text, after, limit }: Omit<MessageQuery, "accountId">,
+  { unread, important, text, after, limit }: Omit<MessageQuery, "accountId">,
 ): Promise<MailMessageDoc[]> {
   const search = text === undefined ? undefined : toTextSearch(text);
   // Only punctuation. No word can agree with it.
@@ -88,6 +89,8 @@ async function findMessages(
   const filter: Filter<MailMessageDoc> = {
     account_id: { $in: [...accountIds] },
     ...(unread !== undefined && { unread }),
+    // A message without a star usually has no such field.
+    ...(important !== undefined && { is_important: important ? true : { $ne: true } }),
     ...(search !== undefined && { $text: { $search: search } }),
     ...(after && {
       // The first condition lets MongoDB start at the correct place in the index.

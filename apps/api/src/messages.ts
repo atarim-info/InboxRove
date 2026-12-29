@@ -6,6 +6,7 @@ import {
   findMessage,
   findMessageText,
   listMessages,
+  markImportant,
   requestMessageText,
   type MailAccountDoc,
   type MailMessageDoc,
@@ -22,6 +23,7 @@ import { createToken, readToken, type TokenContext } from "./signed-token.js";
 interface ListQuery {
   readonly accountId?: string;
   readonly unread?: boolean;
+  readonly important?: boolean;
   readonly q?: string;
   readonly cursor?: string;
   readonly limit: number;
@@ -38,6 +40,7 @@ function toMessage(doc: MailMessageDoc, account: MailAccountDoc): Message {
     subject: doc.subject,
     snippet: doc.snippet ?? null,
     unread: doc.unread,
+    isImportant: doc.is_important ?? false,
     isNew: doc.first_seen_sequence.greaterThan(account.ack_sequence),
     messageId: doc.message_id ?? null,
     externalUrl: doc.external_url ?? null,
@@ -82,6 +85,7 @@ export function registerMessages(
           properties: {
             accountId: { type: "string", format: "uuid" },
             unread: { type: "boolean" },
+            important: { type: "boolean" },
             q: { type: "string", minLength: 1, maxLength: 200 },
             cursor: { type: "string", minLength: 1, maxLength: 1_024 },
             limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
@@ -91,12 +95,26 @@ export function registerMessages(
     },
     async (request) => {
       const ownerId = ownerIdOf(request);
-      const { accountId, unread, q, cursor, limit } = request.query;
+      const { accountId, unread, important, q, cursor, limit } = request.query;
       // The limit is not here, so a client can change the size of the next page.
-      const context = ["cursor", ownerId, accountId ?? null, unread ?? null, q ?? null] as const;
+      const context = [
+        "cursor",
+        ownerId,
+        accountId ?? null,
+        unread ?? null,
+        important ?? null,
+        q ?? null,
+      ] as const;
       const after = cursor === undefined ? undefined : readCursor(context, cursor);
 
-      const page = await listMessages(db, ownerId, { accountId, unread, text: q, after, limit });
+      const page = await listMessages(db, ownerId, {
+        accountId,
+        unread,
+        important,
+        text: q,
+        after,
+        limit,
+      });
       if (!page) throw new ApiError("not_found");
       const accounts = new Map(page.accounts.map(({ account }) => [account.id, account]));
       return {
@@ -124,6 +142,29 @@ export function registerMessages(
     async (request) => {
       const { message, account } = await findOwned(ownerIdOf(request), request.params.id);
       return toMessage(message, account);
+    },
+  );
+
+  // The star stays in InboxRove. No request goes to the provider.
+  app.patch<{ Params: { id: string }; Body: { isImportant: boolean } }>(
+    "/api/messages/:id",
+    {
+      schema: {
+        params: ID_PARAMS,
+        body: {
+          type: "object",
+          required: ["isImportant"],
+          properties: { isImportant: { type: "boolean" } },
+        },
+      },
+    },
+    async (request) => {
+      const ownerId = ownerIdOf(request);
+      const { message, account } = await findOwned(ownerId, request.params.id);
+      const changed = await markImportant(db, ownerId, message.id, request.body.isImportant);
+      // The worker removed the message between the two steps.
+      if (!changed) throw new ApiError("not_found");
+      return toMessage(changed, account);
     },
   );
 

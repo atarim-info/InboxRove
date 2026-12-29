@@ -67,10 +67,12 @@ export interface MailMessageDoc extends OwnedDoc {
   readonly message_id?: string;
   readonly external_url?: string;
   readonly unread: boolean;
+  /** The star of the owner. It is only in InboxRove, and the provider never gets it. */
+  readonly is_important?: boolean;
   readonly first_seen_sequence: Long;
 }
 
-// Both functions return null for a missing ID and for an ID of another owner.
+// These functions return null for a missing ID and for an ID of another owner.
 // The caller cannot see the difference, so the API sends the same 404 for both.
 
 export function findAccount(
@@ -81,6 +83,20 @@ export function findAccount(
   return ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId).findOne({
     id: accountId,
   });
+}
+
+/** Adds or removes the star. It changes nothing at the provider. */
+export function markImportant(
+  db: Db,
+  ownerId: string,
+  messageId: string,
+  isImportant: boolean,
+): Promise<WithId<MailMessageDoc> | null> {
+  return ownerCollection<MailMessageDoc>(db, COLLECTIONS.mailMessage, ownerId).findOneAndUpdate(
+    { id: messageId },
+    { $set: { is_important: isImportant } },
+    { returnDocument: "after" },
+  );
 }
 
 export function findMessage(

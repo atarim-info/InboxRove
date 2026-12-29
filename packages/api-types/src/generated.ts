@@ -113,6 +113,8 @@ export type Message = {
   snippet: string | null;
   /** The state at the mail provider. */
   unread: boolean;
+  /** The star of the owner. It is only in InboxRove, not at the mail provider. */
+  isImportant: boolean;
   /** True until the owner acknowledges the account in InboxRove. */
   isNew: boolean;
   /** The Message-ID header, for display only. Two messages can have the same one. */
@@ -185,6 +187,8 @@ export interface Operations {
       accountId?: string;
       /** Without this value, the list has read and unread messages. */
       unread?: boolean;
+      /** Finds only messages with a star, or only messages without one. */
+      important?: boolean;
       /** Finds messages that have all these words in the sender, the recipients or the subject. Each word must be complete. Small and capital letters are equal. */
       q?: string;
       /** The `nextCursor` of the last page. Other filters with it give a 400. */
@@ -206,6 +210,8 @@ export interface Operations {
   };
   /** Returns one message. It does not mark the message as read at the provider. */
   getMessage: { params: { id: string }; response: Message };
+  /** Adds or removes the star of a message. */
+  updateMessage: { params: { id: string }; body: { isImportant: boolean }; response: Message };
   /** Asks for the full text of a message. Send it only when the owner opens the message. */
   requestMessageText: { params: { id: string }; response: MessageText };
   /** Returns the text after a request. Without a request in the last hour, it gives a 404. */
@@ -230,6 +236,7 @@ export const OPERATIONS = {
   acknowledgeAccount: { method: "POST", path: "/api/accounts/{id}/acknowledgements" },
   listMessages: { method: "GET", path: "/api/messages" },
   getMessage: { method: "GET", path: "/api/messages/{id}" },
+  updateMessage: { method: "PATCH", path: "/api/messages/{id}" },
   requestMessageText: { method: "POST", path: "/api/messages/{id}/text" },
   getMessageText: { method: "GET", path: "/api/messages/{id}/text" },
 } as const satisfies Record<keyof Operations, { method: string; path: string }>;

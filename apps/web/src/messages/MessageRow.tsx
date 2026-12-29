@@ -1,20 +1,22 @@
 import type { Message } from "@inboxrove/api-types";
+import { useId } from "react";
 import { EnvelopeIcon } from "../components/icons.js";
 import { formatDateTime, formatListTime } from "../format-time.js";
 import { senderName, subjectText } from "./message-text.js";
+import { StarButton } from "./StarButton.js";
 
 /**
  * A row has one line when the list is wide. When it is narrow, the subject goes to a second line,
  * and only the color shows the account.
  */
 const GRID =
-  "grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3 @2xl:grid-cols-[1rem_minmax(0,2fr)_minmax(0,2fr)_minmax(0,5fr)_8.5rem]";
+  "grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 pr-3 pl-1 @2xl:grid-cols-[1rem_minmax(0,2fr)_minmax(0,2fr)_minmax(0,5fr)_8.5rem]";
 
 export function MessageColumns() {
   return (
     <div
       aria-hidden="true"
-      className={`${GRID} sticky top-0 z-10 hidden border-b border-border bg-background py-1 text-xs text-muted-foreground @2xl:grid`}
+      className={`${GRID} sticky top-0 z-10 hidden border-b border-border bg-background py-1 pl-8 text-xs text-muted-foreground @2xl:grid`}
     >
       <span className="col-start-2">Account</span>
       <span>Sender</span>
@@ -30,6 +32,7 @@ export function MessageRow({
   color,
   isSelected,
   onSelect,
+  onStar,
 }: {
   readonly message: Message;
   readonly accountLabel: string;
@@ -37,17 +40,24 @@ export function MessageRow({
   readonly color: string;
   readonly isSelected: boolean;
   readonly onSelect: (message: Message) => void;
+  readonly onStar: (message: Message, isImportant: boolean) => void;
 }) {
   const { from, subject, unread, isNew, receivedAt } = message;
+  const subjectId = useId();
   return (
-    <li>
+    <li
+      className={`flex border-b border-border @2xl:border-transparent ${
+        isSelected ? "bg-accent" : "hover:bg-background"
+      }`}
+    >
+      <StarButton message={message} describedBy={subjectId} onChange={onStar} />
       <button
         type="button"
         aria-current={isSelected}
         onClick={() => onSelect(message)}
-        className={`${GRID} w-full cursor-pointer border-b border-border py-1 text-left text-[0.8125rem] leading-snug @2xl:border-transparent @2xl:py-px ${color} ${
+        className={`${GRID} min-w-0 flex-1 cursor-pointer py-1 text-left text-[0.8125rem] leading-snug @2xl:py-px ${color} ${
           unread ? "font-semibold" : ""
-        } ${isSelected ? "bg-accent" : "hover:bg-background"}`}
+        }`}
       >
         <EnvelopeIcon isOpen={!unread} />
         {unread && <span className="sr-only">Unread. </span>}
@@ -63,7 +73,7 @@ export function MessageRow({
               new
             </span>
           )}
-          <span dir="auto" className="min-w-0 truncate text-left">
+          <span id={subjectId} dir="auto" className="min-w-0 truncate text-left">
             {subjectText(subject)}
           </span>
         </span>
