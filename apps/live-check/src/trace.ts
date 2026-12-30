@@ -4,7 +4,7 @@
  */
 const PERMITTED = [
   /^(CAPABILITY|ID|LOGIN|AUTHENTICATE|ENABLE|NAMESPACE|EXAMINE|STATUS|UID SEARCH|NOOP|LOGOUT)$/,
-  /^UID FETCH [\d:*,]+ \((?:(?:FLAGS|INTERNALDATE|RFC822\.SIZE|UID|ENVELOPE|X-GM-MSGID|BODY\.PEEK\[HEADER\.FIELDS \([A-Z0-9 -]+\)\]|BODY\.PEEK\[(?:TEXT|1)\]<0\.2048>)(?: (?!\))|(?=\))))+\)$/,
+  /^UID FETCH [\d:*,]+ \((?:(?:FLAGS|INTERNALDATE|RFC822\.SIZE|UID|ENVELOPE|X-GM-MSGID|BODY\.PEEK\[HEADER\.FIELDS \([A-Z0-9 -]+\)\]|BODY\.PEEK\[(?:TEXT|1)\]<0\.2048>|BODY\.PEEK\[TEXT\]<0\.32768>)(?: (?!\))|(?=\))))+\)$/,
 ];
 
 /** Returns the commands that InboxRove must never send. `CLOSE` needs an `EXAMINE` before it. */

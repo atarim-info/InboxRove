@@ -190,5 +190,7 @@ async function createConnector(
     maxConnections: preset?.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
     limiter,
     onNoText: (facts) => logger.warn({ accountId, ...facts }, "A message has no readable text"),
+    onLongSnippets: (facts) =>
+      logger.info({ accountId, ...facts }, "Read more bytes for the missing snippets"),
   });
 }

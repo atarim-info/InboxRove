@@ -73,6 +73,7 @@ InboxRove only reads mail. The IMAP connector may send only these commands:
 - `UID FETCH`, only with these items:
   - `BODY.PEEK[HEADER.FIELDS (...)]`
   - `BODY.PEEK[TEXT]<0.2048>` or `BODY.PEEK[1]<0.2048>`, for the plain-text snippet
+  - `BODY.PEEK[TEXT]<0.32768>`, for the snippet of a message whose first 2,048 bytes show no words
   - `BODY.PEEK[TEXT]<0.524288>`, for the full text of one message, only when the owner opens this message
   - `FLAGS`, `INTERNALDATE`, `RFC822.SIZE`, `UID`, `ENVELOPE`, `X-GM-MSGID`
 

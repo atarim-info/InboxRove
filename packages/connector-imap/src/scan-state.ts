@@ -13,6 +13,8 @@ export interface ScanState {
   readonly unread: readonly number[];
   /** The change number of the mailbox (CONDSTORE), if the server has one. */
   readonly modseq?: string;
+  /** The most bytes that InboxRove read for the snippets of the window. */
+  readonly snippetBytes: number;
   /** What the next pages must still return. */
   readonly pending: readonly number[];
   readonly removals: readonly number[];
@@ -50,6 +52,8 @@ export function decodeState(request: PageRequest): ScanState {
       pending: parseUids(String(fields.pending)),
       removals: parseUids(String(fields.removals)),
       ...(typeof modseq === "string" && { modseq }),
+      // The first version of this program did not store the number.
+      snippetBytes: Number(fields.snippetBytes ?? 2_048),
       // Each pass that starts at a cursor compares again.
       isCompared: request.kind !== "cursor" && isCompared === true,
     };
