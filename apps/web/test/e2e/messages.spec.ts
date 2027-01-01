@@ -15,7 +15,7 @@ test("filters, searches, pages and opens messages without a change at the provid
     ]);
     const account = { port: String(server.port), username: USER, password: PASSWORD };
     await addAccount(page, { ...account, label: "Work" });
-    const card = page.getByRole("listitem", { name: "Work" });
+    const card = page.getByRole("region", { name: "Work" });
     await expect(card.getByText("OK", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "InboxRove" }).click();
 

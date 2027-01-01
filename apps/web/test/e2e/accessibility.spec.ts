@@ -68,9 +68,12 @@ for (const [name, width] of [
       const account = { port: String(server.port), username: USER };
       await addAccount(page, { ...account, password: PASSWORD, label: "Work" });
       await addAccount(page, { ...account, password: "wrong-password", label: "Home" });
-      const work = page.getByRole("listitem", { name: "Work" });
+      const work = page.getByRole("region", { name: "Work" });
+      const home = page.getByRole("region", { name: "Home" });
+      await expect(home.getByText("Sign-in refused")).toBeVisible();
+      await page.getByRole("button", { name: /^Work/ }).click();
       await expect(work.getByText("OK", { exact: true })).toBeVisible();
-      await expect(page.getByText("Sign-in refused")).toBeVisible();
+      await expect(home).toBeHidden();
       await work.getByRole("button", { name: "Disconnect" }).click();
       await expectAccessible(page);
 
@@ -102,7 +105,8 @@ test("the owner can do everything with the keyboard", async ({ ownerPage: page }
     server.deliver([mail("First", 60, true), mail("Second", 1, true)]);
     const account = { port: String(server.port), username: USER, password: PASSWORD };
     await addAccount(page, { ...account, label: "Work" });
-    await expect(page.getByText("OK", { exact: true })).toBeVisible();
+    const work = page.getByRole("region", { name: "Work" });
+    await expect(work.getByText("OK", { exact: true })).toBeVisible();
     await page.goto("/");
     const list = page.getByRole("region", { name: "Messages" });
     await expect(list.getByRole("listitem")).toHaveCount(2);
