@@ -11,6 +11,7 @@ const account: Account = {
   id: "account-1",
   label: "<b>Work</b> mail",
   connectorKind: "imap",
+  username: "work@example.test",
   lifecycleState: "active",
   generation: 1,
   health: { status: "healthy", code: null, isStale: false },

@@ -119,6 +119,7 @@ paths:
                   - id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
                     label: Personal mail
                     connectorKind: imap
+                    username: alice@example.test
                     lifecycleState: active
                     generation: 1
                     health: { status: healthy, code: null, isStale: false }
@@ -130,6 +131,7 @@ paths:
                   - id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a02
                     label: Old mailbox
                     connectorKind: imap
+                    username: alice@example.test
                     lifecycleState: reauthorization_required
                     generation: 3
                     health: { status: failed, code: auth_failed, isStale: true }
@@ -166,6 +168,7 @@ paths:
                 id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
                 label: Personal mail
                 connectorKind: imap
+                username: alice@example.test
                 lifecycleState: active
                 generation: 1
                 health: { status: syncing, code: null, isStale: false }
@@ -210,6 +213,7 @@ paths:
                 id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
                 label: Personal mail
                 connectorKind: imap
+                username: alice@example.test
                 lifecycleState: paused
                 generation: 2
                 health: { status: healthy, code: null, isStale: false }
@@ -233,10 +237,10 @@ paths:
       - $ref: "#/components/parameters/Id"
     post:
       operationId: reconnectAccount
-      summary: Stores a new password and starts the account again. The messages stay in the list.
+      summary: Stores a new password or user name, and starts the account again.
       description: |
-        The server stores the password encrypted and never returns it. A paused account becomes
-        active. The user name can change only before the first complete check, because another
+        The messages stay in the list. The server stores the password encrypted and never returns
+        it. Without a password, the stored one stays. A paused account becomes active. The user name can change only before the first complete check, because another
         user name can be another mailbox. After that, another user name gives a 400.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -247,7 +251,8 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [generation, password]
+              required: [generation]
+              minProperties: 2
               properties:
                 generation:
                   type: integer
@@ -266,6 +271,7 @@ paths:
                 id: 5b0f5b7e-7a55-4c0e-9a5e-0f4c1f3f0a01
                 label: Personal mail
                 connectorKind: imap
+                username: alice@example.test
                 lifecycleState: active
                 generation: 2
                 health: { status: healthy, code: null, isStale: false }
@@ -689,6 +695,7 @@ components:
         - id
         - label
         - connectorKind
+        - username
         - lifecycleState
         - generation
         - health
@@ -700,6 +707,9 @@ components:
         id: { type: string, format: uuid }
         label: { $ref: "#/components/schemas/Label" }
         connectorKind: { enum: [imap, gmail] }
+        username:
+          type: [string, "null"]
+          description: The user name at the mail server. Null for a Gmail account.
         lifecycleState: { enum: [active, paused, reauthorization_required, deleting] }
         generation: { type: integer, minimum: 1 }
         health:

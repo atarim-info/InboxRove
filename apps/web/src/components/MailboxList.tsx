@@ -24,10 +24,15 @@ export function saveOrder(order: MailboxOrder): void {
   }
 }
 
+/** For a label without an address, such as "Work". */
+function domainOf({ connectorKind, username }: Account): string {
+  return connectorKind === "gmail" ? "gmail.com" : (username?.split("@")[1] ?? "");
+}
+
 export function sortAccounts(accounts: readonly Account[], order: MailboxOrder): Account[] {
-  const keyOf = ({ label }: Account): string => {
-    const [name = "", domain = ""] = label.split("@");
-    return order === "domain" ? `${domain}@${name}` : `${name}@${domain}`;
+  const keyOf = (account: Account): string => {
+    const [name = "", domain = ""] = account.label.split("@");
+    return order === "domain" ? `${domain || domainOf(account)}@${name}` : `${name}@${domain}`;
   };
   return [...accounts].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
 }

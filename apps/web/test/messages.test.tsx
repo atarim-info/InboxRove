@@ -15,6 +15,7 @@ const makeAccount = (id: string, label: string, fields: Partial<Account> = {}): 
   id,
   label,
   connectorKind: "imap",
+  username: "work@example.test",
   lifecycleState: "active",
   generation: 1,
   health: { status: "healthy", code: null, isStale: false },
@@ -653,9 +654,14 @@ describe("Texts", () => {
   ])("shows the sender %j as %j", (from, name) => expect(senderName(from)).toBe(name));
 
   it("sorts the mailboxes by name or by domain", () => {
-    const list = ["b@a.test", "a@b.test", "Work"].map((label) => makeAccount(label, label));
+    const list: Account[] = [
+      ...["z@z.test", "b@a.test", "a@b.test"].map((label) => makeAccount(label, label)),
+      // A label without an address: the domain comes from the sign-in.
+      { ...makeAccount("1", "Work"), username: "work@a.test" },
+      { ...makeAccount("2", "Home"), connectorKind: "gmail", username: null },
+    ];
     const labels = (order: "name" | "domain") => sortAccounts(list, order).map((a) => a.label);
-    expect(labels("name")).toEqual(["a@b.test", "b@a.test", "Work"]);
-    expect(labels("domain")).toEqual(["Work", "b@a.test", "a@b.test"]);
+    expect(labels("name")).toEqual(["a@b.test", "b@a.test", "Home", "Work", "z@z.test"]);
+    expect(labels("domain")).toEqual(["b@a.test", "Work", "a@b.test", "Home", "z@z.test"]);
   });
 });

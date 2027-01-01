@@ -10,7 +10,8 @@ import { withDbTransaction } from "./transaction.js";
 export interface NewSignIn {
   /** The same as in the account, or "gmail" for an IMAP account of Google. */
   readonly connectorKind: MailAccountDoc["connector_kind"];
-  readonly credential: StoredCredential;
+  /** Without it, the stored one stays. A new connector kind always needs it. */
+  readonly credential?: StoredCredential | undefined;
   /** Only for an IMAP account. */
   readonly username?: string | undefined;
 }
@@ -20,11 +21,13 @@ export type ReconnectResult =
   /** The account has mail, and another user name can be another mailbox. */
   | { readonly status: "username_locked" };
 
+const MAX_LABEL_LENGTH = 100;
+
 const accounts = (db: Db, ownerId: string) =>
   ownerCollection<MailAccountDoc>(db, COLLECTIONS.mailAccount, ownerId);
 
 /**
- * Stores a new password or a new sign-in code of Google, and starts the account again at the last
+ * Stores a new password, user name or sign-in code of Google, and starts the account again at the last
  * published position. The new generation stops a running job that still uses the old credential.
  *
  * With a sign-in code, an IMAP account of Google becomes a Gmail account. The Gmail API has other
@@ -46,6 +49,7 @@ export function reconnectAccount(
       return { status: "not_found" };
     }
     if (account.generation !== generation) return { status: "stale_generation" };
+    if (isNewKind && !credential) throw new Error("The new connector kind has no credential");
     const config = account.imap_config;
     const isNewName = username !== undefined && username !== config?.username;
     if (isNewName && account.last_success_at) {
@@ -59,6 +63,10 @@ export function reconnectAccount(
         $set: {
           connector_kind: connectorKind,
           ...(config && isNewName && { imap_config: { ...config, username } }),
+          // The name in the list is often the user name. Then it must not show the old one.
+          ...(isNewName &&
+            account.label === config?.username &&
+            username.length <= MAX_LABEL_LENGTH && { label: username }),
           lifecycle_state: "active",
           resumed_at: now,
           lease_id: null,
@@ -80,7 +88,7 @@ export function reconnectAccount(
         ).deleteMany({ account_id: accountId }, { session });
       }
     }
-    await writeCredential(db, session, ownerId, accountId, credential);
+    if (credential) await writeCredential(db, session, ownerId, accountId, credential);
     return { status: "ok", account: changed };
   });
 }

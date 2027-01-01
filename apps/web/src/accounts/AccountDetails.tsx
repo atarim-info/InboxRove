@@ -6,7 +6,8 @@ import { Button, ErrorNote } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { describeAccount, isCheckDue } from "./account-state.js";
 import { openGoogleSignIn } from "./google-sign-in.js";
-import { NewPasswordForm, type NewPassword } from "./NewPasswordForm.js";
+import { NewPasswordForm, type NewSignIn } from "./NewPasswordForm.js";
+import { RenameForm } from "./RenameForm.js";
 import { StateDot } from "./StateDot.js";
 
 /** The properties of one account, and everything that the owner can do with it. */
@@ -23,6 +24,8 @@ export function AccountDetails({
   readonly onGoogle: () => void;
 }) {
   const { id, label, generation, lifecycleState, coverage, lastSuccessAt, nextDueAt } = account;
+  // Another user name can be another mailbox, so it stays when the account has mail.
+  const editableUsername = lastSuccessAt === null ? account.username : null;
   const canChangeToGoogle =
     account.connectorKind === "imap" && account.capabilities.canUseGoogleSignIn;
   const { text, tone, help } = describeAccount(account);
@@ -31,6 +34,7 @@ export function AccountDetails({
   const [isAsking, setIsAsking] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   const titleId = useId();
   const isChecking = isCheckDue(account);
 
@@ -42,6 +46,7 @@ export function AccountDetails({
       setIsAsking(false);
       setIsEditing(false);
       setIsChanging(false);
+      setIsRenaming(false);
     } catch (err) {
       setError(err);
     } finally {
@@ -57,7 +62,11 @@ export function AccountDetails({
   const setPaused = (paused: boolean) =>
     run(() => api.request("updateAccount", { params: { id }, body: { generation, paused } }));
 
-  const saveNewPassword = (values: NewPassword) =>
+  const rename = (newLabel: string) =>
+    run(() =>
+      api.request("updateAccount", { params: { id }, body: { generation, label: newLabel } }),
+    );
+  const saveSignIn = (values: NewSignIn) =>
     run(() => api.request("reconnectAccount", { params: { id }, body: { generation, ...values } }));
 
   return (
@@ -79,6 +88,12 @@ export function AccountDetails({
             ? "Gmail, with the Google sign-in"
             : "IMAP, with an app password"}
         </dd>
+        {account.username !== null && (
+          <>
+            <dt className="text-muted-foreground">User name</dt>
+            <dd className="wrap-anywhere">{account.username}</dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Last complete check</dt>
         <dd>{lastSuccessAt ? formatDateTime(lastSuccessAt) : "None yet"}</dd>
         <dt className="text-muted-foreground">Next check</dt>
@@ -128,10 +143,17 @@ export function AccountDetails({
         </div>
       ) : isEditing ? (
         <NewPasswordForm
-          canChangeUsername={lastSuccessAt === null}
+          editableUsername={editableUsername}
           isSending={isSending}
-          onSave={(values) => void saveNewPassword(values)}
+          onSave={(values) => void saveSignIn(values)}
           onCancel={() => setIsEditing(false)}
+        />
+      ) : isRenaming ? (
+        <RenameForm
+          label={label}
+          isSending={isSending}
+          onSave={(newLabel) => void rename(newLabel)}
+          onCancel={() => setIsRenaming(false)}
         />
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -159,7 +181,7 @@ export function AccountDetails({
             </Button>
           ) : (
             <Button disabled={isSending} onClick={() => setIsEditing(true)}>
-              New password
+              {editableUsername === null ? "New password" : "Edit user name or password"}
             </Button>
           )}
           {canChangeToGoogle && (
@@ -167,6 +189,9 @@ export function AccountDetails({
               Change to Google sign-in
             </Button>
           )}
+          <Button disabled={isSending} onClick={() => setIsRenaming(true)}>
+            Rename
+          </Button>
           <Button disabled={isSending} onClick={() => setIsAsking(true)}>
             Disconnect
           </Button>

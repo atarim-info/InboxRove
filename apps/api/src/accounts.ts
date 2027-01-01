@@ -47,6 +47,7 @@ export function toAccount(doc: MailAccountDoc, now: Date): Account {
     id: doc.id,
     label: doc.label,
     connectorKind: doc.connector_kind,
+    username: doc.imap_config?.username ?? null,
     lifecycleState: doc.lifecycle_state,
     generation: doc.generation,
     health: describeHealth(doc, now),
@@ -164,7 +165,7 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
 
   app.post<{
     Params: { id: string };
-    Body: { generation: number; username?: string; password: string };
+    Body: { generation: number; username?: string; password?: string };
   }>(
     "/api/accounts/:id/reconnect",
     {
@@ -172,7 +173,8 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
         params: ID_PARAMS,
         body: {
           type: "object",
-          required: ["generation", "password"],
+          required: ["generation"],
+          anyOf: [{ required: ["username"] }, { required: ["password"] }],
           properties: {
             generation: { type: "integer", minimum: 1 },
             username: oneLine(320),
@@ -185,7 +187,10 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
       const ownerId = ownerIdOf(request);
       const { id } = request.params;
       const { generation, username, password } = request.body;
-      const credential = encryptSecret(readKeys(), password, { ownerId, accountId: id });
+      const credential =
+        password === undefined
+          ? undefined
+          : encryptSecret(readKeys(), password, { ownerId, accountId: id });
       const result = await reconnectAccount(
         connection,
         ownerId,
@@ -196,7 +201,7 @@ export function registerAccounts(app: FastifyInstance, options: AccountOptions):
       );
       if (result.status === "username_locked") throw new ApiError("invalid_request");
       if (result.status !== "ok") throw new ApiError(result.status);
-      logger.info({ requestId: request.id, accountId: id }, "Account has a new password");
+      logger.info({ requestId: request.id, accountId: id }, "Account has a new sign-in");
       return toAccount(result.account, now());
     },
   );

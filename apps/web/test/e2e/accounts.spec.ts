@@ -32,8 +32,24 @@ test("lets the owner enter a new password after a wrong one", async ({ ownerPage
   await expect(card.getByText(/enter a new app password/)).toBeVisible();
   await expect(ownerPage.locator("body")).not.toContainText("wrong-password");
 
-  await card.getByRole("button", { name: "New password" }).click();
-  await card.getByLabel("New app password").fill(MAILBOX.password);
+  await card.getByRole("button", { name: "Edit user name or password" }).click();
+  await card.getByLabel(/^New app password/).fill(MAILBOX.password);
   await card.getByRole("button", { name: "Save and connect" }).click();
   await expect(card.getByText("OK", { exact: true })).toBeVisible();
+});
+
+test("lets the owner correct only the user name of an account that never worked", async ({
+  ownerPage,
+}) => {
+  await addAccount(ownerPage, { ...MAILBOX, username: "alise", label: "Test mailbox" });
+  const card = ownerPage.getByRole("region", { name: "Test mailbox" });
+  await expect(card.getByText("Sign-in refused")).toBeVisible();
+
+  await card.getByRole("button", { name: "Edit user name or password" }).click();
+  const name = card.getByLabel("Mail address or user name");
+  await expect(name).toHaveValue("alise");
+  await name.fill(MAILBOX.username);
+  await card.getByRole("button", { name: "Save and connect" }).click();
+  await expect(card.getByText("OK", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "New password" })).toBeVisible();
 });
