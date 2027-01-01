@@ -43,6 +43,7 @@ async function startInboxRove(): Promise<() => Promise<void>> {
     sessionSecret: "s".repeat(32),
     ackTokenSecret: "a".repeat(32),
     allowedOrigins: [WEB_URL],
+    phoneUrl: "https://phone.example.test",
     logger,
   });
   await api.listen({ host: "127.0.0.1", port: 0 });

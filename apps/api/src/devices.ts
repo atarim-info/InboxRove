@@ -14,7 +14,7 @@ import type { AppOptions } from "./app.js";
 import { readPublicKey } from "./auth/device.js";
 import { ApiError } from "./errors.js";
 
-type DeviceOptions = Pick<AppOptions, "connection" | "sessionSecret" | "logger"> & {
+type DeviceOptions = Pick<AppOptions, "connection" | "sessionSecret" | "logger" | "phoneUrl"> & {
   readonly now: () => Date;
 };
 
@@ -31,17 +31,18 @@ const toDevice = (doc: OwnerDeviceDoc): Device => ({
 
 /** Connects phones. Only a browser with a session can make a code, or see and delete a phone. */
 export function registerDevices(app: FastifyInstance, options: DeviceOptions): void {
-  const { connection, sessionSecret, logger, now } = options;
+  const { connection, sessionSecret, logger, phoneUrl, now } = options;
   const { db } = connection;
   const hashCode = (code: string): string =>
     createHmac("sha256", sessionSecret).update(`pairing:${code}`).digest("base64url");
 
   app.post("/api/auth/pairing-codes", async (request, reply) => {
+    if (!phoneUrl) throw new ApiError("phone_not_configured");
     const code = randomBytes(32).toString("base64url");
     const expiresAt = new Date(now().getTime() + CODE_TTL_MS);
     await savePairingCode(db, ownerIdOf(request), hashCode(code), expiresAt);
     logger.info({ requestId: request.id }, "Pairing code made");
-    return reply.code(201).send({ code, expiresAt: expiresAt.toISOString() });
+    return reply.code(201).send({ url: phoneUrl, code, expiresAt: expiresAt.toISOString() });
   });
 
   app.post<{ Body: { code: string; name: string; publicKey: string } }>(

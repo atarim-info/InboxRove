@@ -15,6 +15,11 @@ export const API_ERRORS = {
     message: "InboxRove is not registered at Google. See the setting GMAIL_OAUTH_CLIENT_ID.",
     retryable: false,
   },
+  phone_not_configured: {
+    status: 400,
+    message: "InboxRove has no address for phones. See the setting PHONE_URL.",
+    retryable: false,
+  },
   unauthenticated: { status: 401, message: "Sign in to continue.", retryable: false },
   invalid_credentials: { status: 401, message: "The password is not correct.", retryable: false },
   invalid_pairing_code: {

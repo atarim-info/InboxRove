@@ -96,6 +96,28 @@ describe("configuration and fail-closed startup", () => {
     });
   });
 
+  describe("address for phones", () => {
+    const load = (PHONE_URL: string) =>
+      loadConfig({
+        MONGO_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+        VAULT_KEY_FILE: "vault.key",
+        SESSION_SECRET: "s".repeat(32),
+        ACK_TOKEN_SECRET: "a".repeat(32),
+        PHONE_URL,
+      }).PHONE_URL;
+
+    it.each(["https://phone.example.test", "http://127.0.0.1:3001"])("accepts %s", (url) => {
+      expect(load(url)).toBe(url);
+    });
+
+    it.each(["http://phone.example.test", "https://phone.example.test/path", "phone.example.test"])(
+      "refuses %s",
+      (url) => {
+        expect(() => load(url)).toThrow("PHONE_URL");
+      },
+    );
+  });
+
   it("fails with CONFIG_VALIDATION_ERROR when SESSION_SECRET is missing", async () => {
     const keyFile = makeTempFile("vault.key", "k".repeat(64));
 

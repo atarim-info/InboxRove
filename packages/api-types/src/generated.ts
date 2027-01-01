@@ -26,6 +26,7 @@ export type ErrorCode =
   | "invalid_request"
   | "host_not_allowed"
   | "google_not_configured"
+  | "phone_not_configured"
   | "unauthenticated"
   | "invalid_credentials"
   | "invalid_pairing_code"
@@ -145,7 +146,14 @@ export interface Operations {
   /** Starts a session and sets the session cookie. */
   login: { body: { password: string }; response: Session };
   /** Makes a code that connects one new phone. Only for a browser. */
-  createPairingCode: { response: { code: string; expiresAt: string } };
+  createPairingCode: {
+    response: {
+      /** The address of the BFF. */
+      url: string;
+      code: string;
+      expiresAt: string;
+    };
+  };
   /** Lists the connected phones. Only for a browser. */
   listDevices: { response: { devices: Device[] } };
   /** Connects a phone with a code from the web page. */

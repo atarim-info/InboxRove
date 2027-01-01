@@ -9,6 +9,8 @@ const TEXTS: Partial<Record<ApiErrorCode, string>> = {
     "InboxRove may not connect to this mail server. Add the server to IMAP_ALLOWED_HOSTS, then try again.",
   google_not_configured:
     "InboxRove is not registered at Google. Do the steps in docs/runbook/google-sign-in.md first.",
+  phone_not_configured:
+    "InboxRove has no address for phones. Set PHONE_URL on the server first. See docs/api/devices.md.",
   not_found: "This account or message does not exist any more.",
   stale_generation: "The account changed in the meantime. Look at its new state, then try again.",
   rate_limited: "There were too many attempts. Wait one minute, then try again.",

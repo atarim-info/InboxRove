@@ -25,6 +25,7 @@ An error never contains a stack trace, a database error or the text of a mail pr
 | `400`  | `invalid_request`       | No    | The address, a header or the body is not valid.                                                                         |
 | `400`  | `host_not_allowed`      | No    | The mail server is not on the permitted list. See [Permitted mail servers](../configuration.md#permitted-mail-servers). |
 | `400`  | `google_not_configured` | No    | The settings for the Google sign-in are missing. See the [guide](../runbook/google-sign-in.md).                         |
+| `400`  | `phone_not_configured`  | No    | The setting `PHONE_URL` is missing. See the [guide](devices.md).                                                        |
 | `401`  | `unauthenticated`       | No    | The session is missing, expired or signed out.                                                                          |
 | `401`  | `invalid_credentials`   | No    | The password is wrong, or no owner exists.                                                                              |
 | `401`  | `invalid_pairing_code`  | No    | The code for a new phone is wrong, used or older than 5 minutes.                                                        |

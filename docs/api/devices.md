@@ -4,11 +4,13 @@ A phone app has its own key. It does not use the password of the owner, and it h
 
 ## Connect a phone
 
-1. The owner opens the InboxRove web page in a browser and asks for a code (`POST /api/auth/pairing-codes`).
-2. The web page shows the code as a QR code. The code works one time, for 5 minutes.
+1. The owner opens the page "Phones" in a browser and asks for a code (`POST /api/auth/pairing-codes`).
+2. The web page shows a QR code. Its text is JSON: `{"v":1,"url":"<address of the BFF>","code":"<code>"}`. The code works one time, for 5 minutes.
 3. The phone scans the code.
 4. The phone makes a key pair in its protected key storage: ECDSA with the curve P-256. The secret key must not leave this storage.
 5. The phone sends the code, a name and the public key (`POST /api/auth/devices`). The answer has the ID of the phone.
+
+The setting `PHONE_URL` has the address of the BFF. Without it, the web page makes no code.
 
 ## Sign a request
 
@@ -56,7 +58,7 @@ So a phone cannot add, change or delete an account. It cannot connect or block a
 
 The access of a phone ends:
 
-- when the owner deletes it in the browser (`DELETE /api/auth/devices/:id`)
+- when the owner selects "Block" on the page "Phones" (`DELETE /api/auth/devices/:id`)
 - when the phone signs out
 - after 90 days without a request
 - after a change of the owner password

@@ -5,6 +5,7 @@ import { AccountsPage } from "./pages/AccountsPage.js";
 import { AddAccountPage } from "./pages/AddAccountPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { MonitorPage } from "./pages/MonitorPage.js";
+import { PhonesPage } from "./pages/PhonesPage.js";
 import { useSession } from "./session/use-session.js";
 import { NewMailNotice } from "./tab/NewMailNotice.js";
 import { useNewMail } from "./tab/use-new-mail.js";
@@ -52,6 +53,7 @@ export function App({ fetch: fetchFunction }: { readonly fetch: typeof fetch }) 
         />
         <Route path="/accounts" element={<AccountsPage api={api} signOut={signOut} />} />
         <Route path="/accounts/new" element={<AddAccountPage api={api} signOut={signOut} />} />
+        <Route path="/phones" element={<PhonesPage api={api} signOut={signOut} />} />
         <Route
           path="*"
           element={

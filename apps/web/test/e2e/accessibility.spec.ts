@@ -64,6 +64,11 @@ for (const [name, width] of [
       await expect(page.getByLabel("App password", { exact: true })).toBeVisible();
       await expectAccessible(page);
 
+      await page.goto("/phones");
+      await page.getByRole("button", { name: "Connect a phone" }).click();
+      await expect(page.getByRole("img", { name: "QR code for your phone" })).toBeVisible();
+      await expectAccessible(page);
+
       server.deliver([mail("First", 60, true)]);
       const account = { port: String(server.port), username: USER };
       await addAccount(page, { ...account, password: PASSWORD, label: "Work" });

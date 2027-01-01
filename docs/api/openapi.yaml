@@ -99,11 +99,15 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [code, expiresAt]
+                required: [url, code, expiresAt]
                 properties:
+                  url: { type: string, format: uri, description: The address of the BFF. }
                   code: { type: string }
                   expiresAt: { type: string, format: date-time }
-              example: { code: example-code, expiresAt: "2027-01-01T12:05:00.000Z" }
+              example:
+                url: https://phone.example.test
+                code: example-code
+                expiresAt: "2027-01-01T12:05:00.000Z"
         default: { $ref: "#/components/responses/Error" }
 
   /api/auth/devices:
@@ -776,6 +780,7 @@ components:
         - invalid_request
         - host_not_allowed
         - google_not_configured
+        - phone_not_configured
         - unauthenticated
         - invalid_credentials
         - invalid_pairing_code
