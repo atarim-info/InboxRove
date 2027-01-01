@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./device": {
+      "types": "./src/device.ts",
+      "default": "./dist/device.js"
     }
   },
   "scripts": {

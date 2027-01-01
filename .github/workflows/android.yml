@@ -1,0 +1,71 @@
+name: Android
+
+# The build needs much time, so it runs only after a change of the app or of the code in it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - "apps/mobile/**"
+      - "packages/api-types/**"
+      - "packages/client/**"
+      - "packages/core/src/device.ts"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the shared code
+        run: pnpm --filter "@inboxrove/mobile^..." build
+
+      - name: Make the Android project
+        run: pnpm --filter @inboxrove/mobile prebuild:android
+
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_OFFLINE: "1"
+          NODE_ENV: production
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      # The project signs with the public test key of React Native. Everybody has this key, so this
+      # file is only for tests. See docs/runbook/android-app.md.
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: inboxrove-test-key-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

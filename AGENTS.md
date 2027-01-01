@@ -21,7 +21,7 @@ Use Node.js from `.nvmrc` and `pnpm` from `packageManager` in `package.json`. In
 | Add fake test mailboxes                | `pnpm dev:seed`                  |
 | Integration tests                      | `pnpm test:integration`          |
 | Fault tests of the sync only           | `pnpm test:faults`               |
-| Browser tests of the web app           | `pnpm test:e2e`                  |
+| Browser tests of the web page and app  | `pnpm test:e2e`                  |
 | Install test of the pilot              | `pnpm test:pilot`                |
 | Create the owner, or change password   | `pnpm owner:provision`           |
 | Create or change the credential key    | `pnpm vault:rotate`              |

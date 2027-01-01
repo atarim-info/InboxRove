@@ -22,7 +22,7 @@ const WEB_ROOT = fileURLToPath(new URL("../..", import.meta.url));
  * Starts the real API, the real worker and the built web app with an empty database. Only the
  * mail connection is different: it may use a local test server without TLS.
  */
-async function startInboxRove(): Promise<() => Promise<void>> {
+export async function startInboxRove(): Promise<{ apiUrl: string; stop: () => Promise<void> }> {
   const connection = await connectDatabase(mongoUri, "inboxrove_e2e_test");
   await connection.db.dropDatabase();
   await migrateDatabase(connection.db);
@@ -65,7 +65,7 @@ async function startInboxRove(): Promise<() => Promise<void>> {
     },
   });
 
-  return async () => {
+  const stop = async () => {
     await web.close();
     await worker.stop();
     await api.close();
@@ -73,20 +73,25 @@ async function startInboxRove(): Promise<() => Promise<void>> {
     await connection.close();
     await rm(directory, { recursive: true, force: true });
   };
+  return { apiUrl: `http://127.0.0.1:${port}`, stop };
 }
 
 /** Each test starts with a new InboxRove, and with an owner who is signed in. */
 export const test = base.extend<{ ownerPage: Page }>({
   ownerPage: async ({ page }, use) => {
-    const stop = await startInboxRove();
-    await page.goto("/");
-    await page.getByLabel("Password").fill(OWNER_PASSWORD);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("navigation", { name: "Mailboxes" })).toBeVisible();
+    const { stop } = await startInboxRove();
+    await signIn(page);
     await use(page);
     await stop();
   },
 });
+
+export async function signIn(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Password").fill(OWNER_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("navigation", { name: "Mailboxes" })).toBeVisible();
+}
 
 /** Adds an account on a local test server, and ends on the page with all accounts. */
 export async function addAccount(

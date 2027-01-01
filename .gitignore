@@ -33,3 +33,7 @@ __pycache__/
 
 # Playwright output
 test-results/
+
+# Expo
+.expo/
+/apps/mobile/android/

@@ -1,0 +1,34 @@
+{
+  "name": "@inboxrove/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Android app. It uses the BFF only",
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build:test": "node scripts/expo.mjs export --platform web --output-dir dist",
+    "prebuild:android": "node scripts/expo.mjs prebuild --platform android --no-install --clean"
+  },
+  "dependencies": {
+    "@inboxrove/api-types": "workspace:*",
+    "@inboxrove/client": "workspace:*",
+    "@inboxrove/core": "workspace:*",
+    "expo": "58.1.5",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1"
+  },
+  "devDependencies": {
+    "@expo/metro-runtime": "58.0.19",
+    "@inboxrove/api": "workspace:*",
+    "@inboxrove/db": "workspace:*",
+    "@inboxrove/mobile-bff": "workspace:*",
+    "@inboxrove/test-kit": "workspace:*",
+    "@types/react": "19.3.4",
+    "babel-preset-expo": "58.0.32",
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4"
+  }
+}

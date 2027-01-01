@@ -29,6 +29,7 @@ export default tseslint.config(
     files: [
       "packages/core/src/config/**/*.ts",
       "scripts/**/*.mjs",
+      "apps/*/scripts/**/*.mjs",
       "**/test/**/*.ts",
       "vitest*.config.ts",
       "apps/web/vite.config.ts",

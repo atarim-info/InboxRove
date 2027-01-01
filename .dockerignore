@@ -15,3 +15,5 @@
 **/.env
 **/.env.*
 packages/connector-imap/spike
+# The phone app is not part of a server.
+apps/mobile

@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { WEB_URL } from "./test/e2e/address.js";
 
 export default defineConfig({
-  testDir: "test/e2e",
-  testMatch: "*.spec.ts",
+  testDir: "..",
+  testMatch: ["web/test/e2e/*.spec.ts", "mobile/test/e2e/*.spec.ts"],
   outputDir: "test-results",
   // All tests use one server on one port.
   workers: 1,
