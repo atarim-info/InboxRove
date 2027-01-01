@@ -52,3 +52,15 @@ InboxRove connects only to the servers of the [presets](providers.md) and to the
 - **Certificate:** always checked. A self-signed certificate is refused.
 
 The API and the worker must have the same values. The API refuses a new account on another server.
+
+## Settings of the BFF
+
+`apps/mobile-bff` reads only these settings. It needs none of the secrets above.
+
+| Setting               | Required | Default     | Meaning                                                                                                                                      |
+| --------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BFF_API_URL`         | Yes      | None        | The address of the API in the private network, without a path. Example: `http://api:3000`.                                                   |
+| `BFF_HOST`            | No       | `127.0.0.1` | The address on which the BFF listens.                                                                                                        |
+| `BFF_PORT`            | No       | `3001`      | The port of the BFF.                                                                                                                         |
+| `BFF_TRUSTED_PROXIES` | No       | Empty       | The networks of the proxies before the BFF, with commas between them. Only they can tell the address of the phone. Example: `172.18.0.0/16`. |
+| `LOG_LEVEL`           | No       | `info`      | `debug`, `info`, `warn` or `error`.                                                                                                          |

@@ -18,7 +18,7 @@ function isWebOrigin(value: string): boolean {
 
 // The connector does the full check. Here, a value with a port or a path stops the start.
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
-const NETWORK_PATTERN = /^[0-9a-f.:]+\/\d{1,3}$/i;
+export const NETWORK_PATTERN = /^[0-9a-f.:]+\/\d{1,3}$/i;
 
 /** Google sends the browser to this address. Without TLS, Google permits only this computer. */
 function isGmailRedirect(value: string): boolean {
@@ -33,7 +33,7 @@ function isGmailRedirect(value: string): boolean {
 }
 
 /** A list with commas between the values. An empty text is an empty list. */
-const listMatching = (pattern: RegExp) =>
+export const listMatching = (pattern: RegExp) =>
   z
     .string()
     .default("")

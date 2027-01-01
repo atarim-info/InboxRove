@@ -63,3 +63,22 @@ The access of a phone ends:
 - after a database restore
 
 The next request of the phone then gets a 401. The database holds only the public key, so a leaked backup does not give access.
+
+## The BFF
+
+BFF means "backend for frontend". It is a small server (`apps/mobile-bff`) that only the phone app uses. If InboxRove is reachable from the internet, open only the BFF. Keep the web page and the API in a private network.
+
+```text
+Phone -> HTTPS proxy, such as Traefik -> BFF -> API
+```
+
+- It sends only the routes of this page to the API. It answers each other address itself, with a 404.
+- It sends only the headers of the phone. A cookie never goes through.
+- It sends the exact bytes of the body, because the signature covers them. The limit is 16 KB.
+- It permits 240 requests in one minute from one address, and 5 attempts to connect a phone.
+- It has no secret, no key and no database. The API checks each signature, so a break-in in the BFF does not give access to the mail.
+- Its log has the route, the status and the ID of the phone. It has no search words, no address of a message and no signature.
+
+The BFF has no HTTPS of its own, so it needs a proxy before it. Set `BFF_TRUSTED_PROXIES` to the network of this proxy. Without it, all phones share one limit. See [configuration.md](../configuration.md#settings-of-the-bff).
+
+To start it in the pilot installation: `docker compose --profile mobile up -d`.

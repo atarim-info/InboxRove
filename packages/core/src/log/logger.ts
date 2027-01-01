@@ -14,7 +14,7 @@ export interface AppLogger {
 
 export interface CreateLoggerOptions {
   readonly level?: LogLevel;
-  readonly role?: "api" | "worker" | "cli";
+  readonly role?: "api" | "worker" | "cli" | "mobile-bff";
   readonly destination?: DestinationStream;
 }
 
