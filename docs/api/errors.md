@@ -27,6 +27,7 @@ An error never contains a stack trace, a database error or the text of a mail pr
 | `400`  | `google_not_configured` | No    | The settings for the Google sign-in are missing. See the [guide](../runbook/google-sign-in.md).                         |
 | `401`  | `unauthenticated`       | No    | The session is missing, expired or signed out.                                                                          |
 | `401`  | `invalid_credentials`   | No    | The password is wrong, or no owner exists.                                                                              |
+| `401`  | `invalid_pairing_code`  | No    | The code for a new phone is wrong, used or older than 5 minutes.                                                        |
 | `403`  | `csrf_rejected`         | No    | The origin or the CSRF token is wrong.                                                                                  |
 | `404`  | `not_found`             | No    | The object is missing, or it belongs to another owner. The response is the same.                                        |
 | `409`  | `stale_generation`      | No    | The account changed after the client loaded it. Load it again.                                                          |

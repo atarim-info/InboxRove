@@ -9,7 +9,10 @@ info:
     A route with `x-planned: true` does not exist in the server yet. The contract test
     compares every other route with the server.
 
-    Every request that is not a GET needs an `Origin` header from `ALLOWED_ORIGINS`.
+    A browser uses the session cookie. Every request that is not a GET then needs an `Origin`
+    header from `ALLOWED_ORIGINS`.
+
+    A phone app signs each request with its own key. See docs/api/devices.md.
 servers:
   - url: /
 security:
@@ -77,6 +80,103 @@ paths:
             example: { password: example-password }
       responses:
         "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/pairing-codes:
+    post:
+      operationId: createPairingCode
+      summary: Makes a code that connects one new phone. Only for a browser.
+      description: |
+        The web page shows it as a QR code. It works one time, for 5 minutes. A new code
+        replaces the old one.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: The only response that has the code.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, expiresAt]
+                properties:
+                  code: { type: string }
+                  expiresAt: { type: string, format: date-time }
+              example: { code: example-code, expiresAt: "2027-01-01T12:05:00.000Z" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/devices:
+    get:
+      operationId: listDevices
+      summary: Lists the connected phones. Only for a browser.
+      responses:
+        "200":
+          description: The newest phone is first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [devices]
+                properties:
+                  devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+              example:
+                devices:
+                  - id: 8e1b0c9a-4b7e-4c55-8a4e-6f1f5a1d0c01
+                    name: My phone
+                    createdAt: "2027-01-01T12:00:00.000Z"
+                    lastSeenAt: "2027-01-02T12:00:00.000Z"
+                    expiresAt: "2027-04-02T12:00:00.000Z"
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: connectDevice
+      summary: Connects a phone with a code from the web page.
+      description: |
+        The phone makes a key pair and sends only the public key. It then signs each request. A
+        browser cannot use this route from another website.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, publicKey]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 100 }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                publicKey:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: An ECDSA key with the curve P-256, as SPKI DER in base64url.
+            example: { code: example-code, name: My phone, publicKey: example-public-key }
+      responses:
+        "201":
+          description: The phone is connected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+              example:
+                id: 8e1b0c9a-4b7e-4c55-8a4e-6f1f5a1d0c01
+                name: My phone
+                createdAt: "2027-01-01T12:00:00.000Z"
+                lastSeenAt: "2027-01-01T12:00:00.000Z"
+                expiresAt: "2027-04-01T12:00:00.000Z"
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      operationId: deleteDevice
+      summary: Blocks a phone. Its next request gets a 401. Only for a browser.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204": { description: The key of the phone does not work any more. }
         default: { $ref: "#/components/responses/Error" }
 
   /api/auth/session:
@@ -635,6 +735,23 @@ components:
       properties:
         status: { const: ok }
 
+    Device:
+      type: object
+      additionalProperties: false
+      required: [id, name, createdAt, lastSeenAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: The time of a request, but up to one hour old.
+        expiresAt:
+          type: string
+          format: date-time
+          description: The phone must connect again after 90 days without a request.
+
     Session:
       type: object
       additionalProperties: false
@@ -661,6 +778,7 @@ components:
         - google_not_configured
         - unauthenticated
         - invalid_credentials
+        - invalid_pairing_code
         - csrf_rejected
         - not_found
         - stale_generation

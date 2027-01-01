@@ -154,8 +154,11 @@ export async function reconcileRestoredDatabase(
   db: Db,
   ledgerPath: string,
 ): Promise<ReconcileResult> {
-  // The backup can hold sessions that ended later. The owner signs in again.
+  // The backup can hold sessions and phones that ended later. The owner signs in again, and
+  // connects each phone again.
   await db.collection(COLLECTIONS.ownerSession).deleteMany({});
+  await db.collection(COLLECTIONS.ownerDevice).deleteMany({});
+  await db.collection(COLLECTIONS.devicePairing).deleteMany({});
   // A backup has no texts of opened messages. The ones that are here belong to the replaced data.
   await db.collection(COLLECTIONS.messageText).deleteMany({});
 

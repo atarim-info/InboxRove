@@ -128,6 +128,17 @@ export {
 export { isDatabaseUnavailable } from "./unavailable.js";
 export { withDbTransaction } from "./transaction.js";
 export {
+  deleteDevice,
+  deviceExpiry,
+  findDevice,
+  listDevices,
+  pairDevice,
+  savePairingCode,
+  takeNonce,
+  touchDevice,
+  type OwnerDeviceDoc,
+} from "./device.js";
+export {
   createOwnerSession,
   deleteOwnerSession,
   findOwnerSession,

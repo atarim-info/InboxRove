@@ -43,9 +43,11 @@ export default tseslint.config(
     ignores: [
       // This file adds the owner filter.
       "packages/db/src/owner-collection.ts",
-      // The login must find the owner first. Only after that is the owner known.
+      // The login, or the request of a phone, must find the owner first. Only after that is the
+      // owner known.
       "packages/db/src/owner.ts",
       "packages/db/src/session.ts",
+      "packages/db/src/device.ts",
       // The worker looks for due accounts of all owners. Each later step uses the owner of the lease.
       "packages/db/src/lease.ts",
       // The worker works for all owners, and the heartbeat has no data of an owner.

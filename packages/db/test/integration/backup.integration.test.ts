@@ -142,6 +142,14 @@ describe("Backup and restore with deletion ledger integration", () => {
       created_at: new Date(),
       expires_at: new Date(Date.now() + 3_600_000),
     });
+    await db.collection(COLLECTIONS.ownerDevice).insertOne({
+      id: "old-phone",
+      owner_id: "owner-1",
+      name: "Phone",
+      public_key: "fixture",
+      created_at: new Date(),
+      last_seen_at: new Date(),
+    });
     await seedAccountData(db, "acct-keep");
     await seedAccountData(db, "acct-del");
 
@@ -169,8 +177,9 @@ describe("Backup and restore with deletion ledger integration", () => {
     for (const name of ACCOUNT_DATA_COLLECTIONS) {
       expect(await db.collection(name).distinct("account_id"), name).toEqual(["acct-keep"]);
     }
-    // A session that ended after the backup must not come back.
+    // A session or a phone that ended after the backup must not come back.
     expect(await db.collection(COLLECTIONS.ownerSession).countDocuments()).toBe(0);
+    expect(await db.collection(COLLECTIONS.ownerDevice).countDocuments()).toBe(0);
     // mongorestore --drop replaced this collection with the older copy.
     expect(await db.collection(COLLECTIONS.deletionLedger).distinct("account_id")).toEqual([
       "acct-del",

@@ -1,7 +1,7 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLogger } from "@inboxrove/core";
+import { DEVICE_HEADERS, createLogger, deviceSigningText } from "@inboxrove/core";
 import { DestinationPolicy } from "@inboxrove/connector-imap";
 import {
   COLLECTIONS,
@@ -102,4 +102,59 @@ export async function addMail(
 ): Promise<void> {
   await db.collection<MailAccountDoc>(COLLECTIONS.mailAccount).insertOne(account);
   await db.collection<MailMessageDoc>(COLLECTIONS.mailMessage).insertMany([...messages]);
+}
+
+/** A phone with its own key. `send` signs the request like the app. */
+export class TestPhone {
+  readonly #keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  readonly publicKey = this.#keys.publicKey
+    .export({ format: "der", type: "spki" })
+    .toString("base64url");
+  id = "";
+
+  constructor(
+    private readonly app: () => FastifyInstance,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** `headers` must belong to a browser session. */
+  async connect(headers: Record<string, string>, name = "My phone") {
+    const made = await this.app().inject({
+      method: "POST",
+      url: "/api/auth/pairing-codes",
+      headers,
+    });
+    const response = await this.app().inject({
+      method: "POST",
+      url: "/api/auth/devices",
+      payload: { code: made.json<{ code: string }>().code, name, publicKey: this.publicKey },
+    });
+    this.id = response.json<{ id: string }>().id;
+    return response;
+  }
+
+  headersFor(method: string, url: string, body = "", time = this.now()): Record<string, string> {
+    const signed = {
+      deviceId: this.id,
+      time: String(time.getTime()),
+      nonce: randomBytes(18).toString("base64url"),
+      bodyHash: createHash("sha256").update(body).digest("base64url"),
+    };
+    const text = deviceSigningText({ method, url, ...signed });
+    return {
+      ...(body && { "content-type": "application/json" }),
+      [DEVICE_HEADERS.id]: signed.deviceId,
+      [DEVICE_HEADERS.time]: signed.time,
+      [DEVICE_HEADERS.nonce]: signed.nonce,
+      [DEVICE_HEADERS.bodyHash]: signed.bodyHash,
+      [DEVICE_HEADERS.signature]: sign("sha256", Buffer.from(text), this.#keys.privateKey).toString(
+        "base64url",
+      ),
+    };
+  }
+
+  send(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload = "") {
+    const headers = this.headersFor(method, url, payload);
+    return this.app().inject({ method, url, headers, ...(payload && { payload }) });
+  }
 }

@@ -43,7 +43,14 @@ export async function provisionLocalOwner(
     if (!doc) {
       throw new Error("The owner was not saved");
     }
-    await db.collection(COLLECTIONS.ownerSession).deleteMany({ owner_id: doc.id }, { session });
+    // A new password also ends the access of each phone.
+    for (const name of [
+      COLLECTIONS.ownerSession,
+      COLLECTIONS.ownerDevice,
+      COLLECTIONS.devicePairing,
+    ]) {
+      await db.collection(name).deleteMany({ owner_id: doc.id }, { session });
+    }
     return doc.id;
   });
   return { ownerId, created: ownerId === newId };
