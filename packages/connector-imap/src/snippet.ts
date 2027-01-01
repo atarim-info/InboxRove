@@ -50,11 +50,15 @@ function parsePart(headers: Uint8Array, body: string, isCut: boolean, depth: num
   const fields = readHeaderFields(headers);
   const contentType = fields.get("content-type") ?? "text/plain";
   const type = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  const boundary = type.startsWith("multipart/") ? headerParameter(contentType, "boundary") : "";
+  const isMultipart = type.startsWith("multipart/") && depth < MAX_PART_DEPTH;
+  const split = (boundary: string | undefined) =>
+    boundary ? splitParts(body, boundary, isCut, depth) : [];
+  let parts = isMultipart ? split(headerParameter(contentType, "boundary")) : [];
+  if (isMultipart && parts.length === 0) parts = split(findBoundary(body));
   return {
     type,
     isAttachment: /^\s*attachment/i.test(fields.get("content-disposition") ?? ""),
-    parts: boundary && depth < MAX_PART_DEPTH ? splitParts(body, boundary, isCut, depth) : [],
+    parts,
     isCut,
     read: () =>
       decodePartText(
@@ -62,6 +66,21 @@ function parsePart(headers: Uint8Array, body: string, isCut: boolean, depth: num
         headerParameter(contentType, "charset")?.toLowerCase(),
       ),
   };
+}
+
+/** True if the type is a multipart and the header does not tell how its parts are separated. */
+export function lacksBoundary(headers: Uint8Array): boolean {
+  const contentType = readHeaderFields(headers).get("content-type") ?? "";
+  return /^multipart\//i.test(contentType) && !headerParameter(contentType, "boundary");
+}
+
+/**
+ * Some servers leave the separator of the parts out of the header fields. Then the first line that
+ * looks like a separator gives it: two hyphens, and a content header on the next line. RFC 2046
+ * permits 70 characters.
+ */
+function findBoundary(body: string): string | undefined {
+  return /(?:^|\r\n)--([^\r\n]{0,69}[^\r\n \t])[ \t]*\r\nContent-[a-z-]{1,40}:/i.exec(body)?.[1];
 }
 
 function splitParts(body: string, boundary: string, isCut: boolean, depth: number): MailPart[] {

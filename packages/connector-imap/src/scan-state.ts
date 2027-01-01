@@ -13,8 +13,8 @@ export interface ScanState {
   readonly unread: readonly number[];
   /** The change number of the mailbox (CONDSTORE), if the server has one. */
   readonly modseq?: string;
-  /** The most bytes that InboxRove read for the snippets of the window. */
-  readonly snippetBytes: number;
+  /** The version of the code that read the snippets of the window. */
+  readonly snippetVersion: number;
   /** What the next pages must still return. */
   readonly pending: readonly number[];
   readonly removals: readonly number[];
@@ -23,6 +23,9 @@ export interface ScanState {
 }
 
 const VERSION = 1;
+
+/** Add one when a change finds more snippets. The next pass then reads the window one time again. */
+export const SNIPPET_VERSION = 2;
 
 export function encodeState(state: ScanState): string {
   return JSON.stringify({
@@ -52,8 +55,8 @@ export function decodeState(request: PageRequest): ScanState {
       pending: parseUids(String(fields.pending)),
       removals: parseUids(String(fields.removals)),
       ...(typeof modseq === "string" && { modseq }),
-      // The first version of this program did not store the number.
-      snippetBytes: Number(fields.snippetBytes ?? 2_048),
+      // Older versions of this program did not store the number.
+      snippetVersion: Number(fields.snippetVersion ?? 1),
       // Each pass that starts at a cursor compares again.
       isCompared: request.kind !== "cursor" && isCompared === true,
     };

@@ -19,6 +19,8 @@ The first pass is a baseline. It reads the messages of the last 30 days, 1,000 a
 2. If these bytes show no words, it reads up to 32 KB of this message. Many designed messages start with a long block of style data.
 3. It stores 200 characters at most, and drops the other bytes. The message stays unread at the provider.
 
+Some servers do not send the separator of the message parts in the header fields. Then the worker finds the separator in the text.
+
 Some messages stay without a preview, for example a message with only a picture. The log then has the number of bytes and the types of the parts, but no mail text.
 
 ## Important messages
