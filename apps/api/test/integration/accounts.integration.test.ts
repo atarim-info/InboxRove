@@ -38,6 +38,7 @@ describe("Account routes", () => {
   const directory = mkdtempSync(join(tmpdir(), "inboxrove-accounts-"));
   const ledgerPath = join(directory, "ledger.json");
   const outputs: string[] = [];
+  const logs: string[] = [];
   let connection: DatabaseConnection;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let headers: Record<string, string>;
@@ -71,7 +72,7 @@ describe("Account routes", () => {
         deletionLedgerPath: ledgerPath,
         logger: createLogger({
           level: "debug",
-          destination: { write: (line: string) => outputs.push(line) },
+          destination: { write: (line: string) => logs.push(line) },
         }),
       }),
     );
@@ -97,6 +98,7 @@ describe("Account routes", () => {
       generation: 1,
       health: { status: "syncing", code: null, isStale: false },
       lastSuccessAt: null,
+      username: USERNAME,
     });
     const credential = await findCredential(connection.db, ownerId, account.id);
     if (!credential) throw new Error("The password is missing");
@@ -219,6 +221,36 @@ describe("Account routes", () => {
       });
     });
 
+    it("changes only the user name of an account without mail, and keeps the password", async () => {
+      const { id } = await add();
+      await refuseSignIn();
+      const response = await reconnect(id, {
+        generation: 1,
+        username: "full@example.test",
+        password: undefined,
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toMatchObject({
+        lifecycleState: "active",
+        generation: 2,
+        username: "full@example.test",
+      });
+      expect(await storedPassword(id)).toBe(SECRET);
+      expect(await claimDueAccount(connection.db, new Date())).toMatchObject({ accountId: id });
+    });
+
+    it("changes the name in the list only if it was the old user name", async () => {
+      const same = await add({ label: USERNAME });
+      const other = await add();
+      const username = "full@example.test";
+      for (const [id, label] of [
+        [same.id, username],
+        [other.id, "Personal mail"],
+      ] as const) {
+        expect((await reconnect(id, { generation: 1, username })).json()).toMatchObject({ label });
+      }
+    });
+
     it("keeps the user name when the request has none", async () => {
       const { id } = await add();
       expect((await reconnect(id, { generation: 1 })).statusCode).toBe(200);
@@ -233,6 +265,8 @@ describe("Account routes", () => {
       const other = await reconnect(id, { generation: 1, username: "other@example.test" });
       expect(other.statusCode).toBe(400);
       expect(other.json()).toMatchObject({ code: "invalid_request" });
+      const nameOnly = { generation: 1, username: "other@example.test", password: undefined };
+      expect((await reconnect(id, nameOnly)).statusCode).toBe(400);
       expect(await storedPassword(id)).toBe(SECRET);
       const same = await reconnect(id, { generation: 1, username: USERNAME });
       expect(same.statusCode).toBe(200);
@@ -248,7 +282,7 @@ describe("Account routes", () => {
       });
     });
 
-    it("refuses an old generation, an unknown account and a request without a password", async () => {
+    it("refuses an old generation, an unknown account and a request without a change", async () => {
       const { id } = await add();
       const old = await reconnect(id, { generation: 2 });
       expect(old.statusCode).toBe(409);
@@ -275,14 +309,16 @@ describe("Account routes", () => {
   });
 
   // This test comes last: it checks the responses and the log of all tests above.
-  it("never shows the password in a response or in the log", async () => {
+  it("never shows the password in a response, or the sign-in in the log", async () => {
     await add();
     await list();
     expect(outputs.length).toBeGreaterThan(20);
-    const text = outputs.join("\n");
-    expect(text).toContain("Account added");
+    const log = logs.join("\n");
+    const text = [...outputs, log].join("\n");
+    expect(log).toContain("Account added");
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain("fake-app-password-8462");
-    expect(text).not.toContain(USERNAME);
+    expect(log).not.toContain(USERNAME);
+    expect(log).not.toContain("full@example.test");
   });
 });

@@ -12,6 +12,7 @@ const account: Account = {
   id: "account-1",
   label: "Work",
   connectorKind: "imap",
+  username: "work@example.test",
   lifecycleState: "active",
   generation: 4,
   health: { status: "healthy", code: null, isStale: false },
@@ -214,35 +215,78 @@ describe("Accounts page", () => {
     expect(calls.map(({ call }) => call)).toEqual(["DELETE /api/accounts/account-1"]);
   });
 
-  it("sends a new password and the correct user name after a refused sign-in", async () => {
-    accounts = [
-      {
-        ...account,
-        lifecycleState: "reauthorization_required",
-        health: { status: "failed", code: "auth_failed", isStale: true },
-        lastSuccessAt: null,
-        nextDueAt: null,
-      },
-    ];
+  describe("an account that never worked", () => {
+    beforeEach(() => {
+      accounts = [
+        {
+          ...account,
+          username: "wrong@example.test",
+          lifecycleState: "reauthorization_required",
+          health: { status: "failed", code: "auth_failed", isStale: true },
+          lastSuccessAt: null,
+          nextDueAt: null,
+        },
+      ];
+    });
+    const edit = async (name: string, password?: string) => {
+      open();
+      await click("Edit user name or password");
+      const field = screen.getByLabelText("Mail address or user name");
+      expect(field).toHaveProperty("value", "wrong@example.test");
+      await userEvent.clear(field);
+      await userEvent.type(field, name);
+      if (password) await userEvent.type(screen.getByLabelText(/^New app password/), password);
+      accounts = [account];
+      await click("Save and connect");
+      await waitFor(() => expect(screen.queryByLabelText(/^New app password/)).toBeNull());
+    };
+
+    it("lets the owner correct only the user name", async () => {
+      await edit(" a@example.test ");
+      expect(calls).toEqual([
+        {
+          call: "POST /api/accounts/account-1/reconnect",
+          body: { generation: 4, username: "a@example.test" },
+        },
+      ]);
+    });
+
+    it("sends the user name together with a new password", async () => {
+      await edit("a@example.test", "fake-password");
+      expect(calls[0]?.body).toEqual({
+        generation: 4,
+        username: "a@example.test",
+        password: "fake-password",
+      });
+    });
+  });
+
+  it.each(["imap", "gmail"] as const)("renames an %s account", async (connectorKind) => {
+    accounts = [{ ...account, connectorKind }];
     open();
-    await click("New password");
-    await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
-    await userEvent.type(screen.getByLabelText(/^Mail address or user name/), " a@example.test ");
-    accounts = [account];
-    await click("Save and connect");
-    await waitFor(() => expect(screen.queryByLabelText("New app password")).toBeNull());
+    await click("Rename");
+    const field = screen.getByLabelText("Name in InboxRove");
+    expect(field).toHaveProperty("value", "Work");
+    await userEvent.clear(field);
+    await userEvent.type(field, " Private ");
+    accounts = [{ ...account, label: "Private" }];
+    await click("Save");
+    expect(await properties("Private")).toBeDefined();
     expect(calls).toEqual([
-      {
-        call: "POST /api/accounts/account-1/reconnect",
-        body: { generation: 4, password: "fake-password", username: "a@example.test" },
-      },
+      { call: "PATCH /api/accounts/account-1", body: { generation: 4, label: "Private" } },
     ]);
+  });
+
+  it("shows the user name of an IMAP account", async () => {
+    open();
+    expect(within(await properties("Work")).getByText("work@example.test")).toBeDefined();
   });
 
   it("does not ask for the user name of an account that has mail", async () => {
     open();
     await click("New password");
-    expect(screen.queryByLabelText(/^Mail address or user name/)).toBeNull();
+    expect(screen.queryByLabelText("Mail address or user name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit user name or password" })).toBeNull();
     await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
     await click("Save and connect");
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -262,6 +306,7 @@ describe("Google sign-in", () => {
   const gmail: Account = {
     ...account,
     connectorKind: "gmail",
+    username: null,
     lifecycleState: "reauthorization_required",
     health: { status: "syncing", code: null, isStale: false },
     lastSuccessAt: null,

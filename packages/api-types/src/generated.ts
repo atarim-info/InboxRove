@@ -45,6 +45,8 @@ export type Account = {
   id: string;
   label: Label;
   connectorKind: "imap" | "gmail";
+  /** The user name at the mail server. Null for a Gmail account. */
+  username: string | null;
   lifecycleState: "active" | "paused" | "reauthorization_required" | "deleting";
   generation: number;
   health: {
@@ -152,14 +154,14 @@ export interface Operations {
   };
   /** Deletes the account, its password and its mail data from InboxRove only. */
   disconnectAccount: { params: { id: string }; response: undefined };
-  /** Stores a new password and starts the account again. The messages stay in the list. */
+  /** Stores a new password or user name, and starts the account again. */
   reconnectAccount: {
     params: { id: string };
     body: {
       /** The value from the last read. An old value gives a 409. */
       generation: number;
       username?: string;
-      password: string;
+      password?: string;
     };
     response: Account;
   };
