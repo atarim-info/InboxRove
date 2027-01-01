@@ -1,10 +1,16 @@
 import type { IndexDescription } from "mongodb";
 
-export const CURRENT_SCHEMA_VERSION = 17;
+export const CURRENT_SCHEMA_VERSION = 18;
+
+/** A phone that sends no request for so long must connect again. */
+export const DEVICE_IDLE_DAYS = 90;
 
 export const COLLECTIONS = {
   owner: "owner",
   ownerSession: "owner_session",
+  ownerDevice: "owner_device",
+  devicePairing: "device_pairing",
+  deviceNonce: "device_nonce",
   mailAccount: "mail_account",
   mailCredential: "mail_credential",
   mailMessage: "mail_message",
@@ -64,6 +70,71 @@ export const COLLECTION_SPECS: readonly CollectionSchemaSpec[] = [
       { key: { id_hash: 1 }, name: "uid_session_hash", unique: true },
       { key: { owner_id: 1 }, name: "idx_session_owner" },
       { key: { expires_at: 1 }, name: "ttl_session_expiry", expireAfterSeconds: 0 },
+    ],
+  },
+  {
+    name: COLLECTIONS.ownerDevice,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id", "owner_id", "name", "public_key", "created_at", "last_seen_at"],
+        properties: {
+          id: { bsonType: "string" },
+          owner_id: { bsonType: "string" },
+          name: { bsonType: "string" },
+          public_key: { bsonType: "string" },
+          created_at: { bsonType: "date" },
+          last_seen_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { id: 1 }, name: "uid_device_id", unique: true },
+      { key: { owner_id: 1, created_at: -1 }, name: "idx_device_owner" },
+      {
+        key: { last_seen_at: 1 },
+        name: "ttl_device_idle",
+        expireAfterSeconds: DEVICE_IDLE_DAYS * 24 * 60 * 60,
+      },
+    ],
+  },
+  {
+    // The code that connects a new phone. The owner has one at most.
+    name: COLLECTIONS.devicePairing,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["owner_id", "code_hash", "expires_at"],
+        properties: {
+          owner_id: { bsonType: "string" },
+          code_hash: { bsonType: "string" },
+          expires_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { owner_id: 1 }, name: "uid_pairing_owner", unique: true },
+      { key: { code_hash: 1 }, name: "uid_pairing_code", unique: true },
+      { key: { expires_at: 1 }, name: "ttl_pairing_expiry", expireAfterSeconds: 0 },
+    ],
+  },
+  {
+    // The requests of the last minutes, so that nobody can send one of them again.
+    name: COLLECTIONS.deviceNonce,
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["device_id", "nonce", "expires_at"],
+        properties: {
+          device_id: { bsonType: "string" },
+          nonce: { bsonType: "string" },
+          expires_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { device_id: 1, nonce: 1 }, name: "uid_device_nonce", unique: true },
+      { key: { expires_at: 1 }, name: "ttl_device_nonce", expireAfterSeconds: 0 },
     ],
   },
   {

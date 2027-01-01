@@ -20,12 +20,14 @@ const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet
 interface Ids {
   readonly account: string;
   readonly message: string;
+  readonly device: string;
 }
 
 /** Tells which kind of ID a route takes. Add a line here for each new kind of route. */
 const ID_KINDS: Readonly<Record<string, keyof Ids>> = {
   "/api/accounts/:id": "account",
   "/api/messages/:id": "message",
+  "/api/auth/devices/:id": "device",
   "/api/test/accounts/:id": "account",
   "/api/test/messages/:id": "message",
 };
@@ -44,7 +46,16 @@ describe("Owner scoping of all routes with an ID", () => {
     const account = testAccount(ownerId);
     const message = testMessage(account);
     await addMail(connection, account, [message]);
-    return { account: account.id, message: message.id };
+    const device = randomUUID();
+    await connection.db.collection(COLLECTIONS.ownerDevice).insertOne({
+      id: device,
+      owner_id: ownerId,
+      name: "Phone",
+      public_key: "fixture",
+      created_at: new Date(),
+      last_seen_at: new Date(),
+    });
+    return { account: account.id, message: message.id, device };
   };
 
   beforeAll(async () => {

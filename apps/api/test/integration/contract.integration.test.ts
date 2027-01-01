@@ -9,7 +9,15 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadApiOperations } from "../../../../packages/test-kit/src/index.js";
 import { buildApp, hashPassword } from "../../src/index.js";
-import { ORIGIN, PASSWORD, addMail, testAccount, testMessage, testOptions } from "./test-app.js";
+import {
+  ORIGIN,
+  PASSWORD,
+  TestPhone,
+  addMail,
+  testAccount,
+  testMessage,
+  testOptions,
+} from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 
@@ -72,6 +80,11 @@ describe("API contract (docs/api/openapi.yaml)", () => {
 
     const addObjectFor = async (path: string): Promise<string> => {
       if (path.startsWith("/api/messages/{id}")) return messageId;
+      if (path === "/api/auth/devices/{id}") {
+        const phone = new TestPhone(() => app);
+        await phone.connect(headers);
+        return phone.id;
+      }
       if (!path.startsWith("/api/accounts/")) throw new Error(`Add a test object for ${path}`);
       const setup = path.endsWith("/authorize")
         ? { connectorKind: "gmail", label: "Gmail" }
@@ -92,6 +105,12 @@ describe("API contract (docs/api/openapi.yaml)", () => {
       // Each operation gets a new object, so the order of the operations is not important.
       const url = path.includes("{") ? path.replace("{id}", await addObjectFor(path)) : path;
       let payload = requestExample as object | undefined;
+      if (id === "connectDevice") {
+        const url = "/api/auth/pairing-codes";
+        const made = await app.inject({ method: "POST", url, headers });
+        const { publicKey } = new TestPhone(() => app);
+        payload = { ...payload, code: made.json<{ code: string }>().code, publicKey };
+      }
       if (id === "acknowledgeAccount") {
         const list = await app.inject({ url: "/api/messages", headers });
         const { accounts } = list.json<{
@@ -101,7 +120,10 @@ describe("API contract (docs/api/openapi.yaml)", () => {
         payload = { publicationToken: account?.publicationToken };
       }
       const request = { method: method as "GET", url, ...(payload && { payload }) };
-      const refused = await app.inject(request);
+      // The code of a phone works one time, so the refused request has none.
+      const refused = await app.inject(
+        id === "connectDevice" ? { ...request, payload: {} } : request,
+      );
       results.set(id, [await app.inject({ ...request, headers }), refused]);
     }
 

@@ -1,11 +1,13 @@
 import { createHmac, randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
-import type { AppLogger } from "@inboxrove/core";
+import { CONNECT_DEVICE_ROUTE, DEVICE_ROUTES, type AppLogger } from "@inboxrove/core";
 import {
   createOwnerSession,
+  deleteDevice,
   deleteOwnerSession,
   findLocalOwner,
+  deviceExpiry,
   findOwnerSession,
   type Db,
   type OwnerSession,
@@ -13,12 +15,15 @@ import {
 import type { FastifyInstance } from "fastify";
 import { ApiError, sendError } from "../errors.js";
 import { CSRF_HEADER, csrfTokenFor, isCsrfTokenValid } from "./csrf.js";
+import { authenticateDevice, checkedBody, isDeviceRequest } from "./device.js";
 import { MAX_PASSWORD_LENGTH, verifyPassword } from "./password.js";
 
 declare module "fastify" {
   interface FastifyRequest {
     /** Set on every route that is not public. */
     ownerSession: OwnerSession | null;
+    /** Only for a request that a phone signed. */
+    deviceId: string | null;
   }
 }
 
@@ -32,10 +37,13 @@ const PUBLIC_ROUTES = new Set([
   "GET /readyz",
   "GET /metrics",
   "POST /api/auth/login",
+  CONNECT_DEVICE_ROUTE,
 ]);
 
 // These methods must not change data. All other methods need the CSRF checks. One GET is an
 // exception, and it has its own check: see google-sign-in.ts.
+const ROUTES_FOR_DEVICES = new Set<string>(DEVICE_ROUTES);
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export interface AuthOptions {
@@ -67,14 +75,32 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
   });
 
   app.decorateRequest("ownerSession", null);
+  app.decorateRequest("deviceId", null);
   app.addHook("onRequest", async (request, reply) => {
     const isMutation = !SAFE_METHODS.has(request.method);
     const isOriginAllowed = allowedOrigins.includes(request.headers.origin ?? "");
 
-    if (PUBLIC_ROUTES.has(`${request.method} ${request.routeOptions.url ?? ""}`)) {
-      if (isMutation && !isOriginAllowed) {
+    const route = `${request.method} ${request.routeOptions.url ?? ""}`;
+    if (PUBLIC_ROUTES.has(route)) {
+      // The phone app is not a browser, so it sends no origin.
+      const isApp = route === CONNECT_DEVICE_ROUTE && request.headers.origin === undefined;
+      if (isMutation && !isOriginAllowed && !isApp) {
         return sendError(request, reply, "csrf_rejected");
       }
+      return;
+    }
+
+    // The cookie does not count here. The signature replaces the CSRF checks, because no other
+    // website can make it.
+    if (isDeviceRequest(request)) {
+      const device = await authenticateDevice(db, request, now());
+      if (!device) return sendError(request, reply, "unauthenticated");
+      if (!ROUTES_FOR_DEVICES.has(route)) {
+        logger.warn({ requestId: request.id, deviceId: device.id }, "Route refused for a device");
+        return sendError(request, reply, "not_found");
+      }
+      request.ownerSession = { ownerId: device.owner_id, expiresAt: deviceExpiry(device) };
+      request.deviceId = device.id;
       return;
     }
 
@@ -91,6 +117,10 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
       return sendError(request, reply, "csrf_rejected");
     }
   });
+
+  app.addHook("preParsing", async (request, _reply, payload) =>
+    request.deviceId ? checkedBody(request, payload) : payload,
+  );
 
   app.post<{ Body: { password: string } }>(
     "/api/auth/login",
@@ -138,6 +168,11 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions): 
   });
 
   app.post("/api/auth/logout", async (request, reply) => {
+    if (request.deviceId && request.ownerSession) {
+      await deleteDevice(db, request.ownerSession.ownerId, request.deviceId);
+      logger.info({ requestId: request.id, deviceId: request.deviceId }, "Device signed out");
+      return reply.code(204).send();
+    }
     const token = request.cookies[SESSION_COOKIE];
     if (!token || !request.ownerSession) {
       return sendError(request, reply, "unauthenticated");

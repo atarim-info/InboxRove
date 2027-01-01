@@ -5,6 +5,7 @@ import type { Keyring } from "@inboxrove/vault";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAccounts } from "./accounts.js";
 import { registerAuth } from "./auth/plugin.js";
+import { registerDevices } from "./devices.js";
 import { registerErrors, sendError } from "./errors.js";
 import { registerGoogleSignIn } from "./google-sign-in.js";
 import { registerMessages } from "./messages.js";
@@ -63,6 +64,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     reply.header("cache-control", "no-store");
   });
   await registerAuth(app, { db, sessionSecret, allowedOrigins, logger, now });
+  registerDevices(app, { ...options, now });
   registerAccounts(app, { ...options, now });
   registerGoogleSignIn(app, { ...options, now });
   registerMessages(app, options, now);

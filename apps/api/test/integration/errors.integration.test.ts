@@ -4,7 +4,7 @@ import { createLogger } from "@inboxrove/core";
 import { connectDatabase, migrateDatabase, type DatabaseConnection } from "@inboxrove/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { API_ERRORS, ApiError, buildApp, type ErrorCode } from "../../src/index.js";
-import { ORIGIN, testOptions } from "./test-app.js";
+import { ORIGIN, TestPhone, testOptions } from "./test-app.js";
 
 const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0";
 const testDbName = "inboxrove_errors_integration_test";
@@ -19,12 +19,15 @@ describe("Error envelope", () => {
   let logs: string[];
 
   // The test routes are public paths, because the session check comes before each route.
-  const appThatThrows = async (error: unknown, db = connection.db) => {
+  const appThatThrows = async (
+    error: unknown,
+    { client, db }: Pick<DatabaseConnection, "client" | "db"> = connection,
+  ) => {
     logs = [];
     const logger = createLogger({
       destination: { write: (line: string) => void logs.push(line) },
     });
-    const app = await buildApp(testOptions({ client: connection.client, db }, { logger }));
+    const app = await buildApp(testOptions({ client, db }, { logger }));
     app.addHook("preHandler", async () => {
       if (error) {
         throw error;
@@ -127,20 +130,23 @@ describe("Error envelope", () => {
     const uri = `mongodb://127.0.0.1:${port}/?directConnection=true`;
     const viaProxy = await connectDatabase(uri, testDbName);
     try {
-      const app = await appThatThrows(null, viaProxy.db);
+      const app = await appThatThrows(null, viaProxy);
       proxy.close();
       for (const socket of sockets) {
         socket.destroy();
       }
       const routes = app.registeredRoutes.filter(({ url }) => url !== "/healthz");
       expect(routes.length).toBeGreaterThanOrEqual(3);
+      // The fields for both public routes that have a body.
+      const { publicKey } = new TestPhone(() => app);
+      const payload = { password: "fixture-password-1", code: "code", name: "Phone", publicKey };
       const responses = await Promise.all(
         routes.map(({ method, url }) =>
           app.inject({
             method: method as "POST",
             url,
             headers: { origin: ORIGIN, cookie: "inboxrove_session=fixture" },
-            ...(method === "POST" ? { payload: { password: "fixture-password-1" } } : {}),
+            ...(method === "POST" ? { payload } : {}),
           }),
         ),
       );

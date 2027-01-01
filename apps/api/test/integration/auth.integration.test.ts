@@ -16,7 +16,13 @@ const mongoUri = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/?replicaSet
 const testDbName = "inboxrove_auth_integration_test";
 const NEW_PASSWORD = "fixture-password-2";
 // The routes with `security: []` in docs/api/openapi.yaml.
-const PUBLIC_ROUTES = ["GET /healthz", "GET /readyz", "GET /metrics", "POST /api/auth/login"];
+const PUBLIC_ROUTES = [
+  "GET /healthz",
+  "GET /readyz",
+  "GET /metrics",
+  "POST /api/auth/login",
+  "POST /api/auth/devices",
+];
 
 describe("Built-in owner login", () => {
   let connection: DatabaseConnection;

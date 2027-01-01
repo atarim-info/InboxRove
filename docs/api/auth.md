@@ -1,6 +1,6 @@
 # Owner login
 
-InboxRove has one owner and no signup. The owner signs in with a password. The API then sets a session cookie.
+InboxRove has one owner and no signup. The owner signs in with a password. The API then sets a session cookie. A phone app does not use the password: see [devices.md](devices.md).
 
 ## Set or change the password
 
@@ -39,18 +39,19 @@ One `GET` changes data: `/api/accounts/oauth/gmail/callback`. The browser comes 
 
 [errors.md](errors.md) gives the form of an error and all codes. This table explains the codes for the login and the session.
 
-| Status | Code                  | Meaning                                                                           |
-| ------ | --------------------- | --------------------------------------------------------------------------------- |
-| `400`  | `invalid_request`     | The body is not valid.                                                            |
-| `401`  | `invalid_credentials` | The password is wrong, or no owner exists.                                        |
-| `401`  | `unauthenticated`     | The session is missing, expired or signed out.                                    |
-| `403`  | `csrf_rejected`       | The origin or the CSRF token is wrong.                                            |
-| `404`  | `not_found`           | The object is missing, or it belongs to another owner. The response is the same.  |
-| `429`  | `rate_limited`        | More than 10 login attempts in one minute from one address. Wait, then try again. |
+| Status | Code                   | Meaning                                                                           |
+| ------ | ---------------------- | --------------------------------------------------------------------------------- |
+| `400`  | `invalid_request`      | The body is not valid.                                                            |
+| `401`  | `invalid_credentials`  | The password is wrong, or no owner exists.                                        |
+| `401`  | `unauthenticated`      | The session is missing, expired or signed out.                                    |
+| `401`  | `invalid_pairing_code` | The code for a new phone is wrong, used or older than 5 minutes.                  |
+| `403`  | `csrf_rejected`        | The origin or the CSRF token is wrong.                                            |
+| `404`  | `not_found`            | The object is missing, or it belongs to another owner. The response is the same.  |
+| `429`  | `rate_limited`         | More than 10 login attempts in one minute from one address. Wait, then try again. |
 
 ## Rules
 
-- Every route needs a session, except `GET /healthz` and `POST /api/auth/login`. An unknown route also returns `401` without a session.
+- Every route needs a session, except `GET /healthz`, `GET /readyz`, `GET /metrics`, `POST /api/auth/login` and `POST /api/auth/devices`. An unknown route also returns `401` without a session.
 - A session ends after 7 days, at logout, after a password change or after a database restore.
 - The cookie is `Secure`, `HttpOnly` and `SameSite=Lax`. Use HTTPS, or `http://localhost` in a browser that accepts `Secure` cookies there.
 - The database holds a scrypt hash of the password and a keyed hash of the session token. It holds neither value itself.

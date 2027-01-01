@@ -2,6 +2,16 @@
 
 export type Status = { status: "ok" };
 
+export type Device = {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** The time of a request, but up to one hour old. */
+  lastSeenAt: string;
+  /** The phone must connect again after 90 days without a request. */
+  expiresAt: string;
+};
+
 export type Session = { ownerId: string; expiresAt: string; csrfToken: string };
 
 export type ErrorBody = {
@@ -18,6 +28,7 @@ export type ErrorCode =
   | "google_not_configured"
   | "unauthenticated"
   | "invalid_credentials"
+  | "invalid_pairing_code"
   | "csrf_rejected"
   | "not_found"
   | "stale_generation"
@@ -133,6 +144,22 @@ export interface Operations {
   getMetrics: { response: string };
   /** Starts a session and sets the session cookie. */
   login: { body: { password: string }; response: Session };
+  /** Makes a code that connects one new phone. Only for a browser. */
+  createPairingCode: { response: { code: string; expiresAt: string } };
+  /** Lists the connected phones. Only for a browser. */
+  listDevices: { response: { devices: Device[] } };
+  /** Connects a phone with a code from the web page. */
+  connectDevice: {
+    body: {
+      code: string;
+      name: string;
+      /** An ECDSA key with the curve P-256, as SPKI DER in base64url. */
+      publicKey: string;
+    };
+    response: Device;
+  };
+  /** Blocks a phone. Its next request gets a 401. Only for a browser. */
+  deleteDevice: { params: { id: string }; response: undefined };
   /** Returns the current session. A 401 means that the owner must sign in. */
   getSession: { response: Session };
   /** Ends the session and clears the cookie. */
@@ -225,6 +252,10 @@ export const OPERATIONS = {
   getReadiness: { method: "GET", path: "/readyz" },
   getMetrics: { method: "GET", path: "/metrics" },
   login: { method: "POST", path: "/api/auth/login" },
+  createPairingCode: { method: "POST", path: "/api/auth/pairing-codes" },
+  listDevices: { method: "GET", path: "/api/auth/devices" },
+  connectDevice: { method: "POST", path: "/api/auth/devices" },
+  deleteDevice: { method: "DELETE", path: "/api/auth/devices/{id}" },
   getSession: { method: "GET", path: "/api/auth/session" },
   logout: { method: "POST", path: "/api/auth/logout" },
   listAccounts: { method: "GET", path: "/api/accounts" },

@@ -17,6 +17,11 @@ export const API_ERRORS = {
   },
   unauthenticated: { status: 401, message: "Sign in to continue.", retryable: false },
   invalid_credentials: { status: 401, message: "The password is not correct.", retryable: false },
+  invalid_pairing_code: {
+    status: 401,
+    message: "The code is wrong, used or too old. Make a new one on the InboxRove web page.",
+    retryable: false,
+  },
   csrf_rejected: {
     status: 403,
     message: "The request did not come from the InboxRove web page. Reload the page.",
