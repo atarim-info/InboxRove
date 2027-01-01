@@ -1,10 +1,17 @@
 {
   "approved": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"],
   "choices": {
-    "(MIT OR EUPL-1.1+)": "MIT"
+    "(MIT OR EUPL-1.1+)": "MIT",
+    "(MIT OR Apache-2.0)": "MIT",
+    "(BSD-3-Clause OR GPL-2.0)": "BSD-3-Clause",
+    "(MIT OR CC0-1.0)": "MIT"
   },
   "transitiveDevExceptions": {
-    "BlueOak-1.0.0": ["@isaacs/nonrecursive-glob-match", "minimatch"],
-    "MPL-2.0": ["lightningcss", "lightningcss-*"]
+    "BlueOak-1.0.0": ["@isaacs/nonrecursive-glob-match", "minimatch", "sax"],
+    "MPL-2.0": ["lightningcss", "lightningcss-*"],
+    "Python-2.0": ["argparse"],
+    "Unlicense": ["big-integer", "stream-buffers"],
+    "CC-BY-4.0": ["caniuse-lite"],
+    "0BSD": ["jsc-safe-url"]
   }
 }

@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "InboxRove",
+    "slug": "inboxrove",
+    "version": "0.1.0",
+    "platforms": ["android", "web"],
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#f7f4ec",
+    "android": {
+      "package": "info.atarim.inboxrove",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": ["android.permission.INTERNET", "android.permission.CAMERA"],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#252824"
+      }
+    },
+    "icon": "./assets/icon.png"
+  }
+}
