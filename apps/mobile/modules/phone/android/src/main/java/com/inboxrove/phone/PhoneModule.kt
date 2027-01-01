@@ -8,7 +8,6 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import com.google.zxing.client.android.Intents
-import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -89,7 +88,7 @@ class PhoneModule : Module() {
           .setBeepEnabled(false)
           .setOrientationLocked(false)
       scan = promise
-      activity.startActivityForResult(ScanContract().createIntent(activity, options), SCAN_REQUEST)
+      activity.startActivityForResult(options.createScanIntent(activity), SCAN_REQUEST)
     }
 
     OnActivityResult { _, (requestCode, _, data) ->
