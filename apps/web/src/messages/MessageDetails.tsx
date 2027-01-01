@@ -1,12 +1,11 @@
 import type { Account, Message } from "@inboxrove/api-types";
+import { type ApiClient, type TextState, subjectText } from "@inboxrove/client";
 import { useId } from "react";
-import type { ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
 import { LinkedText } from "./LinkedText.js";
-import { subjectText } from "./message-text.js";
 import { StarButton } from "./StarButton.js";
-import { useMessageText, type TextState } from "./use-message-text.js";
+import { useMessageText } from "./use-message-text.js";
 
 /** React shows each value as plain text. The sender controls these values, so keep it like this. */
 export function MessageDetails({

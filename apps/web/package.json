@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@inboxrove/api-types": "workspace:*",
+    "@inboxrove/client": "workspace:*",
     "@inboxrove/connector-imap": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",

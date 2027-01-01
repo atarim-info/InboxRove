@@ -1,5 +1,5 @@
+import { errorText } from "@inboxrove/client";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { errorText } from "./api/error-text.js";
 import { Button, CenteredPage, ErrorNote } from "./components/controls.js";
 import { AccountsPage } from "./pages/AccountsPage.js";
 import { AddAccountPage } from "./pages/AddAccountPage.js";

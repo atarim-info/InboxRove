@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import type { Account, HealthCode } from "@inboxrove/api-types";
+import { describeAccount } from "@inboxrove/client";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeAccount } from "../src/accounts/account-state.js";
 import { App } from "../src/App.js";
 
 const FUTURE = new Date(Date.now() + 300_000).toISOString();

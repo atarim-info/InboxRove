@@ -73,3 +73,13 @@ export function describeAccount(account: Account): AccountState {
 
 export const connectorName = ({ connectorKind }: Account): string =>
   connectorKind === "imap" ? "IMAP" : "Gmail";
+
+export function nextCheckText(accounts: readonly Account[], now = Date.now()): string {
+  if (accounts.some((account) => isCheckDue(account, now))) return "Checking now";
+  const times = accounts.flatMap(({ lifecycleState, nextDueAt }) =>
+    lifecycleState === "active" && nextDueAt !== null ? [Date.parse(nextDueAt)] : [],
+  );
+  if (times.length === 0) return "No check is planned";
+  const minutes = Math.ceil((Math.min(...times) - now) / 60_000);
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"} until the next check`;
+}

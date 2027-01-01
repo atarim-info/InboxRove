@@ -1,10 +1,9 @@
+import { type ApiClient, errorText } from "@inboxrove/client";
 import { PROVIDER_PRESETS } from "@inboxrove/connector-imap/presets";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { openGoogleSignIn } from "../accounts/google-sign-in.js";
 import { saveSelectedAccount } from "../accounts/selected-account.js";
-import type { ApiClient } from "../api/client.js";
-import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote, TextField } from "../components/controls.js";
 import { Shell } from "../components/Shell.js";
 

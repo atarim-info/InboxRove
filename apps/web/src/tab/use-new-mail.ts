@@ -1,6 +1,5 @@
+import type { AccountCounts, ApiClient } from "@inboxrove/client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiClient } from "../api/client.js";
-import type { AccountCounts } from "../messages/load-messages.js";
 import { arrivalText, findArrivals, type Arrival } from "./arrivals.js";
 import { showNotification } from "./desktop-notification.js";
 import { showTabIcon } from "./tab-icon.js";

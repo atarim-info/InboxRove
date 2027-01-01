@@ -1,10 +1,8 @@
 import type { Account } from "@inboxrove/api-types";
+import { type ApiClient, describeAccount, errorText, isCheckDue } from "@inboxrove/client";
 import { useId, useState } from "react";
-import type { ApiClient } from "../api/client.js";
-import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
-import { describeAccount, isCheckDue } from "./account-state.js";
 import { openGoogleSignIn } from "./google-sign-in.js";
 import { NewPasswordForm, type NewSignIn } from "./NewPasswordForm.js";
 import { RenameForm } from "./RenameForm.js";

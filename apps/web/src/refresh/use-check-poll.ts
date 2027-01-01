@@ -1,6 +1,6 @@
 import type { Account } from "@inboxrove/api-types";
+import { isCheckDue } from "@inboxrove/client";
 import { useEffect } from "react";
-import { isCheckDue } from "../accounts/account-state.js";
 
 const CHECK_POLL_MS = 3_000;
 

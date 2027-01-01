@@ -1,6 +1,7 @@
+import { type ApiClient, ApiRequestError } from "@inboxrove/client";
 import { MOCK_WRONG_PASSWORD, startMockApi } from "@inboxrove/test-kit";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError, createApiClient, type ApiClient } from "../src/api/client.js";
+import { createApiClient } from "../src/api/client.js";
 
 let api: Awaited<ReturnType<typeof startMockApi>>;
 let requests: { path: string; method: string; headers: Headers }[];

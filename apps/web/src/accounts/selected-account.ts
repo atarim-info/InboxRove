@@ -1,5 +1,5 @@
 import type { Account } from "@inboxrove/api-types";
-import { describeAccount } from "./account-state.js";
+import { describeAccount } from "@inboxrove/client";
 
 const KEY = "inboxrove.selected-account";
 

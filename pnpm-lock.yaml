@@ -108,6 +108,9 @@ importers:
       '@inboxrove/api-types':
         specifier: workspace:*
         version: link:../../packages/api-types
+      '@inboxrove/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@inboxrove/connector-imap':
         specifier: workspace:*
         version: link:../../packages/connector-imap
@@ -201,6 +204,12 @@ importers:
         version: link:../../packages/vault
 
   packages/api-types: {}
+
+  packages/client:
+    dependencies:
+      '@inboxrove/api-types':
+        specifier: workspace:*
+        version: link:../api-types
 
   packages/connector-contract:
     devDependencies:
