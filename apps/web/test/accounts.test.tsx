@@ -57,6 +57,7 @@ const open = (path = "/accounts") =>
       <App fetch={fakeFetch} />
     </MemoryRouter>,
   );
+const properties = (label: string) => screen.findByRole("region", { name: label });
 const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
 beforeEach(() => {
@@ -64,7 +65,11 @@ beforeEach(() => {
   calls = [];
   answer = undefined;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  localStorage.clear();
+});
 
 describe("describeAccount", () => {
   const CODES: Record<HealthCode, true> = {
@@ -94,11 +99,85 @@ describe("Accounts page", () => {
   it("shows the state, the times and the limits of an account", async () => {
     accounts = [{ ...account, coverage: { ...account.coverage, isTruncated: true } }];
     open();
-    const card = within(await screen.findByRole("listitem", { name: "Work" }));
+    const card = within(await properties("Work"));
     expect(card.getByText("OK")).toBeDefined();
     expect(
       card.getByText(/last 30 days, up to 1,000 messages\. This Inbox has more/),
     ).toBeDefined();
+  });
+
+  describe("The list", () => {
+    const make = (id: string, label: string, fields: Partial<Account> = {}): Account => ({
+      ...account,
+      id,
+      label,
+      ...fields,
+    });
+    const refused = {
+      lifecycleState: "reauthorization_required",
+      health: { status: "failed", code: "auth_failed", isStale: true },
+      nextDueAt: null,
+    } as const;
+    const names = async () => {
+      const list = within(await screen.findByRole("navigation", { name: "Accounts" }));
+      return (await list.findAllByRole("button")).map(({ textContent }) => textContent);
+    };
+
+    it("sorts the accounts by domain, and shows the properties of only one", async () => {
+      accounts = [make("1", "zoe@b.test"), make("2", "ann@c.test"), make("3", "bob@a.test")];
+      open();
+      await properties("bob@a.test");
+      expect(await names()).toEqual([
+        "bob@a.testIMAP · OK",
+        "zoe@b.testIMAP · OK",
+        "ann@c.testIMAP · OK",
+      ]);
+      await userEvent.click(screen.getByRole("button", { name: /^ann/ }));
+      expect(await properties("ann@c.test")).toBeDefined();
+      expect(screen.queryByRole("region", { name: "bob@a.test" })).toBeNull();
+      expect(screen.getByRole("button", { name: /^ann/ }).getAttribute("aria-current")).toBe(
+        "true",
+      );
+
+      cleanup();
+      open();
+      expect(await properties("ann@c.test")).toBeDefined();
+    });
+
+    it("selects an account with a problem first, and keeps it when the problem ends", async () => {
+      accounts = [make("1", "ann@a.test"), make("2", "bob@b.test", refused)];
+      open();
+      await properties("bob@b.test");
+      accounts = [make("1", "ann@a.test"), make("2", "bob@b.test")];
+      await click("New password");
+      await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
+      await click("Save and connect");
+      await waitFor(() => expect(screen.queryByText("Sign-in refused")).toBeNull());
+      expect(await properties("bob@b.test")).toBeDefined();
+    });
+
+    it("does not take an open form to another account", async () => {
+      accounts = [make("1", "ann@a.test"), make("2", "bob@b.test")];
+      open();
+      await click("New password");
+      await userEvent.type(screen.getByLabelText("New app password"), "fake-password");
+      await userEvent.click(screen.getByRole("button", { name: /^bob/ }));
+      await properties("bob@b.test");
+      expect(screen.queryByLabelText("New app password")).toBeNull();
+    });
+
+    it("shows another account after the selected one is disconnected", async () => {
+      accounts = [make("1", "ann@a.test"), make("2", "bob@b.test")];
+      answer = () => {
+        accounts = accounts.slice(1);
+        return new Response(null, { status: 204 });
+      };
+      open();
+      await click("Disconnect");
+      await click("Yes, disconnect");
+      expect(await properties("bob@b.test")).toBeDefined();
+      expect(screen.queryByText(/deletes the password/)).toBeNull();
+    });
   });
 
   it("pauses an active account and resumes a paused one", async () => {
@@ -225,7 +304,7 @@ describe("Google sign-in", () => {
     accounts = [gmail];
     answer = () => json(200, { authorizationUrl: "https://evil.example.test/" });
     open("/accounts?signin=failed");
-    expect(await screen.findByText("Sign-in needed")).toBeDefined();
+    expect(await within(await properties("Work")).findByText("Sign-in needed")).toBeDefined();
     expect(screen.getByText(/sign-in did not finish/)).toBeDefined();
     expect(screen.queryByRole("button", { name: "New password" })).toBeNull();
     await click("Sign in with Google");

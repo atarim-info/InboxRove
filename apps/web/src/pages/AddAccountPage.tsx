@@ -2,6 +2,7 @@ import { PROVIDER_PRESETS } from "@inboxrove/connector-imap/presets";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { openGoogleSignIn } from "../accounts/google-sign-in.js";
+import { saveSelectedAccount } from "../accounts/selected-account.js";
 import type { ApiClient } from "../api/client.js";
 import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote, TextField } from "../components/controls.js";
@@ -34,10 +35,11 @@ export function AddAccountPage({
   const addGoogleAccount = async () => {
     const body = { connectorKind: "gmail", label: label.trim() } as const;
     const { id } = await api.request("createAccount", { body });
+    saveSelectedAccount(id);
     try {
       await openGoogleSignIn(api, id);
     } catch {
-      // The account exists now, and its card has a button for the next attempt.
+      // The account exists now, and its page has a button for the next attempt.
       await navigate("/accounts?signin=failed");
     }
   };
@@ -51,7 +53,7 @@ export function AddAccountPage({
         await addGoogleAccount();
         return;
       }
-      await api.request("createAccount", {
+      const { id } = await api.request("createAccount", {
         body: {
           connectorKind: "imap",
           // A label has at most 100 characters.
@@ -62,6 +64,7 @@ export function AddAccountPage({
           password,
         },
       });
+      saveSelectedAccount(id);
       await navigate("/accounts");
     } catch (err) {
       setError(err);

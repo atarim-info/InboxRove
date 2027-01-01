@@ -10,7 +10,7 @@ test("counts new mail until the owner acknowledges it, also with an old second t
     server.deliver([mail("Before the first check", 60, true)]);
     const account = { port: String(server.port), username: USER, password: PASSWORD };
     await addAccount(page, { ...account, label: "Work" });
-    const card = page.getByRole("listitem", { name: "Work" });
+    const card = page.getByRole("region", { name: "Work" });
     await expect(card.getByText("OK", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "InboxRove" }).click();
 

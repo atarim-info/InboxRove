@@ -4,19 +4,23 @@ import type { ApiClient } from "../api/client.js";
 import { errorText } from "../api/error-text.js";
 import { Button, ErrorNote } from "../components/controls.js";
 import { formatDateTime } from "../format-time.js";
-import { connectorName, describeAccount, isCheckDue } from "./account-state.js";
+import { describeAccount, isCheckDue } from "./account-state.js";
 import { openGoogleSignIn } from "./google-sign-in.js";
 import { NewPasswordForm, type NewPassword } from "./NewPasswordForm.js";
 import { StateDot } from "./StateDot.js";
 
-export function AccountCard({
+/** The properties of one account, and everything that the owner can do with it. */
+export function AccountDetails({
   api,
   account,
   onChanged,
+  onGoogle,
 }: {
   readonly api: ApiClient;
   readonly account: Account;
   readonly onChanged: () => void;
+  /** Runs before the browser leaves for the page of Google. */
+  readonly onGoogle: () => void;
 }) {
   const { id, label, generation, lifecycleState, coverage, lastSuccessAt, nextDueAt } = account;
   const canChangeToGoogle =
@@ -46,6 +50,10 @@ export function AccountCard({
       onChanged();
     }
   };
+  const signInWithGoogle = () => {
+    onGoogle();
+    return run(() => openGoogleSignIn(api, id));
+  };
   const setPaused = (paused: boolean) =>
     run(() => api.request("updateAccount", { params: { id }, body: { generation, paused } }));
 
@@ -53,22 +61,24 @@ export function AccountCard({
     run(() => api.request("reconnectAccount", { params: { id }, body: { generation, ...values } }));
 
   return (
-    <li
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id={titleId} className="min-w-0 truncate font-semibold" title={label}>
-          {label}
-        </h2>
-        <span className="flex items-center gap-1.5 text-sm">
-          <StateDot tone={tone} />
-          {text}
-        </span>
-        <span className="text-sm text-muted-foreground">{connectorName(account)}</span>
-      </div>
-      {help && <p className="text-sm">{help}</p>}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+    <section aria-labelledby={titleId} className="flex max-w-3xl flex-col gap-4">
+      <h2 id={titleId} className="text-lg font-semibold wrap-anywhere">
+        {label}
+      </h2>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+        <dt className="text-muted-foreground">State</dt>
+        <dd>
+          <span className="flex items-center gap-1.5">
+            <StateDot tone={tone} />
+            {text}
+          </span>
+        </dd>
+        <dt className="text-muted-foreground">Connection</dt>
+        <dd>
+          {account.connectorKind === "gmail"
+            ? "Gmail, with the Google sign-in"
+            : "IMAP, with an app password"}
+        </dd>
         <dt className="text-muted-foreground">Last complete check</dt>
         <dd>{lastSuccessAt ? formatDateTime(lastSuccessAt) : "None yet"}</dd>
         <dt className="text-muted-foreground">Next check</dt>
@@ -79,6 +89,7 @@ export function AccountCard({
           {coverage.isTruncated && ". This Inbox has more. InboxRove shows only the newest ones."}
         </dd>
       </dl>
+      {help && <p className="text-sm">{help}</p>}
       {error !== null && <ErrorNote>{errorText(error)}</ErrorNote>}
       {isAsking ? (
         <div className="flex flex-col gap-2 rounded border border-error p-3 text-sm">
@@ -107,11 +118,7 @@ export function AccountCard({
           </p>
           <p>If you do not finish the sign-in at Google, the account stays as it is.</p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              isPrimary
-              disabled={isSending}
-              onClick={() => void run(() => openGoogleSignIn(api, id))}
-            >
+            <Button isPrimary disabled={isSending} onClick={() => void signInWithGoogle()}>
               Continue to Google
             </Button>
             <Button disabled={isSending} onClick={() => setIsChanging(false)}>
@@ -147,7 +154,7 @@ export function AccountCard({
             </Button>
           )}
           {account.connectorKind === "gmail" ? (
-            <Button disabled={isSending} onClick={() => void run(() => openGoogleSignIn(api, id))}>
+            <Button disabled={isSending} onClick={() => void signInWithGoogle()}>
               Sign in with Google
             </Button>
           ) : (
@@ -165,6 +172,6 @@ export function AccountCard({
           </Button>
         </div>
       )}
-    </li>
+    </section>
   );
 }
