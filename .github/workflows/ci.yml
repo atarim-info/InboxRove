@@ -153,6 +153,13 @@ jobs:
       - name: Install, restart, back up and restore the pilot
         run: node scripts/pilot-smoke.mjs
 
+      # Docker opens a published port also when the firewall of the server blocks it.
+      - name: Check that the server installation publishes no port
+        run: >
+          docker compose --env-file infra/server.env.example
+          -f infra/compose.pilot.yaml -f infra/compose.server.yaml config --format json
+          | jq -e '(.services | has("mobile-bff")) and all(.services[]; (.ports // []) == [])'
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
