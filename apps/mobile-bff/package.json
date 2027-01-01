@@ -1,0 +1,26 @@
+{
+  "name": "@inboxrove/mobile-bff",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "The only part that the phone app reaches from the internet",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "11.3.1",
+    "@inboxrove/core": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@inboxrove/db": "workspace:*"
+  }
+}

@@ -87,6 +87,22 @@ importers:
         specifier: workspace:*
         version: link:../worker
 
+  apps/mobile-bff:
+    dependencies:
+      '@fastify/rate-limit':
+        specifier: 11.3.1
+        version: 11.3.1
+      '@inboxrove/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      fastify:
+        specifier: 5.12.10
+        version: 5.12.10
+    devDependencies:
+      '@inboxrove/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+
   apps/web:
     dependencies:
       '@inboxrove/api-types':
