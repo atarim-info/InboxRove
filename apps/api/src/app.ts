@@ -24,6 +24,8 @@ export interface AppOptions {
   readonly readKeys: () => Keyring;
   readonly destinations: Pick<DestinationPolicy, "checkHost">;
   /** The registration of InboxRove at Google. Without it, the Google sign-in is off. */
+  /** The address of the BFF, for the QR code of a phone. Without it, no phone can connect. */
+  readonly phoneUrl?: string | undefined;
   readonly gmail?: { readonly clientId: string; readonly redirectUri: string } | undefined;
   readonly deletionLedgerPath: string;
   readonly sessionSecret: string;

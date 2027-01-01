@@ -14,6 +14,7 @@ import {
   PASSWORD,
   TestPhone,
   addMail,
+  PHONE_URL,
   signIn,
   testAccount,
   testMessage,
@@ -113,6 +114,20 @@ describe("Phones", () => {
       now = new Date(late.expiresAt);
       expect((await connect({ code: late.code })).statusCode).toBe(401);
       expect(await deviceCount()).toBe(1);
+    });
+
+    it("gives the address for phones with the code, and no code without this setting", async () => {
+      expect(await makeCode()).toMatchObject({ url: PHONE_URL });
+      const unset = await buildApp(testOptions(connection, { phoneUrl: undefined }));
+      const headers = await signIn(unset);
+      const response = await unset.inject({
+        method: "POST",
+        url: "/api/auth/pairing-codes",
+        headers,
+      });
+      await unset.close();
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: "phone_not_configured" });
     });
 
     it("connects only one of two phones that use the same code together", async () => {

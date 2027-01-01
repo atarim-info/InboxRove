@@ -42,6 +42,11 @@ export const AccountsIcon = () => (
     <path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8m2 2.500c2.500.700 4 2.500 4 5.500" />
   </Icon>
 );
+export const PhoneIcon = () => (
+  <Icon className={TOOL}>
+    <path d="M7 2h10v20H7zM11 19h2" />
+  </Icon>
+);
 export const BellIcon = () => (
   <Icon className={TOOL}>
     <path d="M6 17V10a6 6 0 0 1 12 0v7l2 1H4zM10 21h4" />

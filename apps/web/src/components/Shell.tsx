@@ -4,7 +4,7 @@ import { errorText } from "../api/error-text.js";
 import { VERSION } from "../version.js";
 import { ErrorNote } from "./controls.js";
 import { NotifyTool } from "../tab/NotifyTool.js";
-import { AccountsIcon, MessagesIcon, SignOutIcon } from "./icons.js";
+import { AccountsIcon, MessagesIcon, PhoneIcon, SignOutIcon } from "./icons.js";
 import { ToolButton, ToolLink } from "./Toolbar.js";
 
 /** The toolbar and the error line that all pages have. */
@@ -45,6 +45,9 @@ export function Shell({
         </ToolLink>
         <ToolLink to="/accounts" icon={<AccountsIcon />}>
           Accounts
+        </ToolLink>
+        <ToolLink to="/phones" icon={<PhoneIcon />}>
+          Phones
         </ToolLink>
         <NotifyTool />
         <span className="ml-auto">

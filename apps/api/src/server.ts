@@ -26,6 +26,7 @@ try {
   const app = await buildApp({
     connection,
     gmail: clientId && redirectUri ? { clientId, redirectUri } : undefined,
+    phoneUrl: config.PHONE_URL,
     readKeys: () => readKeyring(config.VAULT_KEY_FILE),
     destinations: new DestinationPolicy({
       allowedHosts: config.IMAP_ALLOWED_HOSTS,

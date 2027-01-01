@@ -18,6 +18,7 @@ export const PASSWORD = "fixture-password-1";
 export const ALLOWED_HOST = "imap.example.test";
 
 export const GMAIL_REDIRECT = `${ORIGIN}/api/accounts/oauth/gmail/callback`;
+export const PHONE_URL = "https://phone.example.test";
 
 const KEYS = new Map([[1, randomBytes(32)]]);
 
@@ -30,6 +31,7 @@ export function testOptions(
     connection,
     readKeys: () => KEYS,
     destinations: new DestinationPolicy({ allowedHosts: [ALLOWED_HOST] }),
+    phoneUrl: PHONE_URL,
     gmail: { clientId: "fake-client-id", redirectUri: GMAIL_REDIRECT },
     deletionLedgerPath: join(tmpdir(), `inboxrove-ledger-${randomBytes(8).toString("hex")}.json`),
     sessionSecret: "s".repeat(32),

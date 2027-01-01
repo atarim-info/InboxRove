@@ -20,6 +20,13 @@ function isWebOrigin(value: string): boolean {
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
 export const NETWORK_PATTERN = /^[0-9a-f.:]+\/\d{1,3}$/i;
 
+/** Phones use the address of the BFF from everywhere, so it needs TLS. Only a test on this computer does not. */
+function isPhoneAddress(value: string): boolean {
+  if (!isWebOrigin(value)) return false;
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" || ["localhost", "127.0.0.1"].includes(hostname);
+}
+
 /** Google sends the browser to this address. Without TLS, Google permits only this computer. */
 function isGmailRedirect(value: string): boolean {
   if (!URL.canParse(value)) return false;
@@ -77,6 +84,7 @@ const ConfigSchema = z
     GMAIL_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
     GMAIL_OAUTH_REDIRECT_URI: z.string().refine(isGmailRedirect).optional(),
+    PHONE_URL: z.string().refine(isPhoneAddress).optional(),
   })
   .superRefine((config, context) => {
     const refuse = (field: string) =>
