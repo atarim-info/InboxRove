@@ -97,10 +97,32 @@ describe("Snippets of designed messages", () => {
       {
         messageCount: 2,
         withoutAnswer: 0,
+        withoutBoundary: 0,
         foundCount: 1,
         missing: [{ hasAnswer: true, byteCount: expect.any(Number), partTypes: ["text/html"] }],
       },
     ]);
+  });
+
+  it("finds the parts when the server leaves the separator out of the header fields", async () => {
+    const facts: LongSnippetFacts[] = [];
+    const { server, connect } = await setUp({ onLongSnippets: (item) => facts.push(item) });
+    const parts = (html: string) =>
+      `--=_x1\r\nContent-Type: text/plain\r\n\r\n\r\n--=_x1\r\nContent-Type: text/html\r\n\r\n${html}\r\n--=_x1--`;
+    const mail = designed("");
+    const headers = "From: a@example.test\r\nContent-Type: multipart/alternative;";
+    server.deliver([
+      { ...mail, headers, body: parts("<p>Short</p>") },
+      { ...mail, headers, body: parts(`${STYLE}<p>Long</p>`) },
+    ]);
+    const connector = connect();
+    const pages = await readAll(connector, await begin(connector));
+    expect(snippetsOf(pages).sort()).toEqual(["Long", "Short"]);
+    expect(facts).toMatchObject([{ messageCount: 1, withoutBoundary: 1, foundCount: 1 }]);
+    const { sourceEpoch } = pages[0] as SyncPage;
+    expect(await connector.readText({ sourceKey: "2", sourceEpoch })).toMatchObject({
+      text: "Long",
+    });
   });
 
   it("uses groups of 20 messages", async () => {
@@ -117,10 +139,10 @@ describe("Snippets of designed messages", () => {
     server.deliver([...mails(2), designed("<p>Hello</p>")]);
     const connector = connect();
     const last = (await readAll(connector, await begin(connector))).at(-1);
-    const { snippetBytes, ...older } = JSON.parse(String(last?.completedCursor)) as object & {
-      snippetBytes: number;
+    const { snippetVersion, ...older } = JSON.parse(String(last?.completedCursor)) as object & {
+      snippetVersion: number;
     };
-    expect(snippetBytes).toBe(32_768);
+    expect(snippetVersion).toBe(2);
 
     const again = await readAll(connector, { kind: "cursor", cursor: JSON.stringify(older) });
     expect(snippetsOf(again).sort()).toEqual(["Hello", "Text", "Text"]);

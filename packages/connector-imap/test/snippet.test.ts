@@ -69,6 +69,24 @@ describe("extractSnippet", () => {
     ).toBe("From HTML");
   });
 
+  it.each([
+    ["no separator", "Content-Type: multipart/mixed\r\n"],
+    ["no semicolon before it", 'Content-Type: multipart/mixed boundary="b=_1"\r\n'],
+    ["a continued value", 'Content-Type: multipart/mixed; boundary*0="b="; boundary*1="_1"\r\n'],
+    ["a wrong separator", "Content-Type: multipart/mixed; boundary=other\r\n"],
+  ])("finds the separator in the text if the header has %s", (_name, headers) => {
+    const [, body] = multipart("mixed", "Content-Type: text/plain\r\n\r\nHello -- there");
+    expect(snippet(headers, body)).toBe("Hello -- there");
+    expect(snippet(headers, body.replaceAll("\r\n", "\n"))).toBe("Hello -- there");
+  });
+
+  it("does not use each line with hyphens as a separator", () => {
+    const headers = "Content-Type: multipart/mixed\r\n";
+    for (const body of ["-- \r\nAnn", "--\r\nContent-Type: text/plain\r\n\r\nx", "--a\r\nText"]) {
+      expect(snippet(headers, body)).toBeUndefined();
+    }
+  });
+
   it("uses the HTML part if there is no plain text", () => {
     expect(snippet(...multipart("mixed", "Content-Type: text/html\r\n\r\n<b>Only</b> HTML"))).toBe(
       "Only HTML",

@@ -23,8 +23,8 @@ import {
   type ReadOnlyImapClient,
   type ReadOnlyImapOptions,
 } from "./guarded-client.js";
-import { decodeState, encodeState, type ScanState } from "./scan-state.js";
-import { extractSnippet, parseMessage, partTypes } from "./snippet.js";
+import { SNIPPET_VERSION, decodeState, encodeState, type ScanState } from "./scan-state.js";
+import { extractSnippet, lacksBoundary, parseMessage, partTypes } from "./snippet.js";
 import { formatUids } from "./uid-ranges.js";
 
 export interface ImapConnectorOptions extends ReadOnlyImapOptions {
@@ -44,6 +44,8 @@ export interface LongSnippetFacts {
   readonly messageCount: number;
   /** Of these, the messages for which the server left the text out of its first answer. */
   readonly withoutAnswer: number;
+  /** Of these, the multipart messages without the separator of the parts in the header fields. */
+  readonly withoutBoundary: number;
   readonly foundCount: number;
   /** Some of the messages that still have no snippet. */
   readonly missing: readonly NoTextFacts[];
@@ -154,7 +156,7 @@ export class ImapConnector implements MailConnector {
         pending: found.window,
         removals: [],
         isCompared: false,
-        snippetBytes: LONG_SNIPPET_BYTES,
+        snippetVersion: SNIPPET_VERSION,
       };
       const result = { value: encodeState(state), sourceEpoch: uidValidity };
       return { result, isLast: false };
@@ -230,6 +232,7 @@ export class ImapConnector implements MailConnector {
     const empty = fetched.filter(({ row }) => row.snippet === undefined);
     const snippets = new Map<string, string>();
     const missing: NoTextFacts[] = [];
+    let withoutBoundary = 0;
     const end = Date.now() + this.timeoutMs / 3;
     for (let index = 0; index < empty.length; index += LONG_SNIPPET_GROUP) {
       if (Date.now() > end) break;
@@ -241,6 +244,7 @@ export class ImapConnector implements MailConnector {
         const headers = message.headers ?? Buffer.alloc(0);
         const answer = message.bodyParts?.get("text");
         const body = answer || Buffer.alloc(0);
+        if (lacksBoundary(headers)) withoutBoundary += 1;
         const snippet = extractSnippet(headers, body);
         if (snippet !== undefined) snippets.set(String(message.uid), snippet);
         else missing.push(noTextFacts(answer, parseMessage(headers, body)));
@@ -250,6 +254,7 @@ export class ImapConnector implements MailConnector {
       this.options.onLongSnippets?.({
         messageCount: empty.length,
         withoutAnswer: empty.filter(({ hasBody }) => !hasBody).length,
+        withoutBoundary,
         foundCount: snippets.size,
         missing: missing.slice(0, MAX_LOGGED_MESSAGES),
       });
@@ -400,7 +405,7 @@ async function compare({ client, modseq }: Inbox, state: ScanState): Promise<Sca
   const kept = state.window.filter((uid) => after.has(uid));
 
   let changed: number[] = [];
-  if (state.snippetBytes < LONG_SNIPPET_BYTES) {
+  if (state.snippetVersion < SNIPPET_VERSION) {
     // An older version read the window, so some snippets can be missing. Read it one time again.
     changed = kept;
     // With the same change number, no message has a new state.
@@ -418,7 +423,7 @@ async function compare({ client, modseq }: Inbox, state: ScanState): Promise<Sca
     pending: [...added, ...changed].sort((a, b) => a - b),
     removals: state.window.filter((uid) => !after.has(uid)),
     isCompared: true,
-    snippetBytes: LONG_SNIPPET_BYTES,
+    snippetVersion: SNIPPET_VERSION,
   };
 }
 
