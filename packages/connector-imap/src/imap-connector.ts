@@ -8,13 +8,14 @@ import {
   type ConnectionTestResult,
   type ConnectorCapabilities,
   type MailConnector,
+  type MailPart,
   type MessageRow,
   type MessageSource,
   type MessageText,
   type PageRequest,
   type SyncPage,
 } from "@inboxrove/connector-contract";
-import { FULL_TEXT_BYTES } from "./command-policy.js";
+import { FULL_TEXT_BYTES, LONG_SNIPPET_BYTES } from "./command-policy.js";
 import type { ConnectionLimiter } from "./connection-limiter.js";
 import { toConnectorError } from "./error-map.js";
 import {
@@ -34,6 +35,18 @@ export interface ImapConnectorOptions extends ReadOnlyImapOptions {
   readonly limiter: ConnectionLimiter;
   /** Gets facts for the log when a message has no readable text. They have no mail content. */
   readonly onNoText?: (facts: NoTextFacts) => void;
+  /** Gets facts for the log after a second read for the snippets. They have no mail content. */
+  readonly onLongSnippets?: (facts: LongSnippetFacts) => void;
+}
+
+export interface LongSnippetFacts {
+  /** The messages whose first bytes showed no words. */
+  readonly messageCount: number;
+  /** Of these, the messages for which the server left the text out of its first answer. */
+  readonly withoutAnswer: number;
+  readonly foundCount: number;
+  /** Some of the messages that still have no snippet. */
+  readonly missing: readonly NoTextFacts[];
 }
 
 export interface NoTextFacts {
@@ -70,6 +83,14 @@ const TEXT_QUERY = {
   headers: ["CONTENT-TYPE", "CONTENT-TRANSFER-ENCODING"],
   bodyParts: [{ key: "TEXT", start: 0, maxLength: FULL_TEXT_BYTES }],
 };
+
+const LONG_SNIPPET_QUERY = {
+  ...TEXT_QUERY,
+  bodyParts: [{ key: "TEXT", start: 0, maxLength: LONG_SNIPPET_BYTES }],
+};
+/** The messages of one command of the second read. */
+const LONG_SNIPPET_GROUP = 20;
+const MAX_LOGGED_MESSAGES = 5;
 
 /** An open connection with its place in the limiter. */
 interface Session {
@@ -133,6 +154,7 @@ export class ImapConnector implements MailConnector {
         pending: found.window,
         removals: [],
         isCompared: false,
+        snippetBytes: LONG_SNIPPET_BYTES,
       };
       const result = { value: encodeState(state), sourceEpoch: uidValidity };
       return { result, isLast: false };
@@ -152,7 +174,7 @@ export class ImapConnector implements MailConnector {
       const pageSize = MAX_PAGE_ROWS - removals.length;
       // The newest messages have the highest UIDs. They come first.
       const uids = pageSize > 0 ? state.pending.slice(-pageSize) : [];
-      const upserts = await fetchRows(client, uids);
+      const upserts = await this.addLongSnippets(client, await fetchRows(client, uids));
       const content = {
         upserts,
         removals: removals.map(String),
@@ -188,15 +210,53 @@ export class ImapConnector implements MailConnector {
           const parsed = parseMessage(message.headers ?? Buffer.alloc(0), body, isCut);
           result = readMessageText(parsed);
           if (result.text === "") {
-            this.options.onNoText?.({
-              hasAnswer: Boolean(answer),
-              byteCount: body.length,
-              partTypes: partTypes(parsed),
-            });
+            this.options.onNoText?.(noTextFacts(answer, parsed));
           }
         }
       }
       return { result, isLast: true };
+    });
+  }
+
+  /**
+   * In many designed messages, the first bytes have only style data. Then this reads more bytes.
+   * A slow server must not stop the pass, so after a third of the time, the other messages of the
+   * page stay without a snippet.
+   */
+  private async addLongSnippets(
+    client: ReadOnlyImapClient,
+    fetched: readonly FetchedRow[],
+  ): Promise<MessageRow[]> {
+    const empty = fetched.filter(({ row }) => row.snippet === undefined);
+    const snippets = new Map<string, string>();
+    const missing: NoTextFacts[] = [];
+    const end = Date.now() + this.timeoutMs / 3;
+    for (let index = 0; index < empty.length; index += LONG_SNIPPET_GROUP) {
+      if (Date.now() > end) break;
+      const group = empty.slice(index, index + LONG_SNIPPET_GROUP);
+      const uids = group.map(({ row }) => Number(row.sourceKey)).sort((a, b) => a - b);
+      for await (const message of client.fetch(formatUids(uids), LONG_SNIPPET_QUERY, {
+        uid: true,
+      })) {
+        const headers = message.headers ?? Buffer.alloc(0);
+        const answer = message.bodyParts?.get("text");
+        const body = answer || Buffer.alloc(0);
+        const snippet = extractSnippet(headers, body);
+        if (snippet !== undefined) snippets.set(String(message.uid), snippet);
+        else missing.push(noTextFacts(answer, parseMessage(headers, body)));
+      }
+    }
+    if (empty.length > 0) {
+      this.options.onLongSnippets?.({
+        messageCount: empty.length,
+        withoutAnswer: empty.filter(({ hasBody }) => !hasBody).length,
+        foundCount: snippets.size,
+        missing: missing.slice(0, MAX_LOGGED_MESSAGES),
+      });
+    }
+    return fetched.map(({ row }) => {
+      const snippet = row.snippet ?? snippets.get(row.sourceKey);
+      return { ...row, ...(snippet !== undefined && { snippet }) };
     });
   }
 
@@ -292,6 +352,14 @@ export class ImapConnector implements MailConnector {
   }
 }
 
+function noTextFacts(answer: Buffer | false | undefined, parsed: MailPart): NoTextFacts {
+  return {
+    hasAnswer: Boolean(answer),
+    byteCount: answer ? answer.length : 0,
+    partTypes: partTypes(parsed),
+  };
+}
+
 function readInbox(client: ReadOnlyImapClient): Inbox {
   const { mailbox } = client;
   // Without this number, a UID does not identify a message for longer than one connection.
@@ -332,8 +400,11 @@ async function compare({ client, modseq }: Inbox, state: ScanState): Promise<Sca
   const kept = state.window.filter((uid) => after.has(uid));
 
   let changed: number[] = [];
-  // With the same change number, no message has a new state.
-  if (modseq === undefined || modseq !== state.modseq) {
+  if (state.snippetBytes < LONG_SNIPPET_BYTES) {
+    // An older version read the window, so some snippets can be missing. Read it one time again.
+    changed = kept;
+    // With the same change number, no message has a new state.
+  } else if (modseq === undefined || modseq !== state.modseq) {
     const unreadNow = new Set(await search(client, state.days, true));
     const unreadBefore = new Set(state.unread);
     changed = kept.filter((uid) => unreadNow.has(uid) !== unreadBefore.has(uid));
@@ -347,6 +418,7 @@ async function compare({ client, modseq }: Inbox, state: ScanState): Promise<Sca
     pending: [...added, ...changed].sort((a, b) => a - b),
     removals: state.window.filter((uid) => !after.has(uid)),
     isCompared: true,
+    snippetBytes: LONG_SNIPPET_BYTES,
   };
 }
 
@@ -360,26 +432,36 @@ function updateUnread(unread: readonly number[], rows: readonly MessageRow[]): n
   return [...result];
 }
 
+interface FetchedRow {
+  readonly row: MessageRow;
+  /** False when the server left the text out of its answer. */
+  readonly hasBody: boolean;
+}
+
 /** A message that another client removed in the meantime gives no row. */
 async function fetchRows(
   client: ReadOnlyImapClient,
   uids: readonly number[],
-): Promise<MessageRow[]> {
+): Promise<FetchedRow[]> {
   if (uids.length === 0) return [];
   const requested = new Set(uids);
-  const rows = new Map<number, MessageRow>();
+  const rows = new Map<number, FetchedRow>();
   const observedAt = new Date();
   for await (const message of client.fetch(formatUids(uids), FETCH_QUERY, { uid: true })) {
     // A server can also send news about other messages.
     if (!requested.has(message.uid)) continue;
     const headers = message.headers ?? Buffer.alloc(0);
-    const snippet = extractSnippet(headers, message.bodyParts?.get("text") ?? Buffer.alloc(0));
+    const body = message.bodyParts?.get("text");
+    const snippet = extractSnippet(headers, body || Buffer.alloc(0));
     const internalDate = message.internalDate ? new Date(message.internalDate) : undefined;
     rows.set(message.uid, {
-      sourceKey: String(message.uid),
-      ...normalizeHeaders(headers, { internalDate, observedAt }),
-      unread: !message.flags?.has("\\Seen"),
-      ...(snippet !== undefined && { snippet }),
+      row: {
+        sourceKey: String(message.uid),
+        ...normalizeHeaders(headers, { internalDate, observedAt }),
+        unread: !message.flags?.has("\\Seen"),
+        ...(snippet !== undefined && { snippet }),
+      },
+      hasBody: Boolean(body),
     });
   }
   return [...rows.values()];

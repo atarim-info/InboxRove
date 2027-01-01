@@ -15,10 +15,15 @@ import {
  */
 export function extractSnippet(headers: Uint8Array, body: Uint8Array): string | undefined {
   const texts = textParts(parseMessage(headers, body));
-  const part = texts.find(({ type }) => type === "text/plain") ?? texts[0];
-  if (!part) return undefined;
-  const text = part.type === "text/html" ? htmlToText(part.read()) : part.read();
-  return cleanText(text, FIELD_LIMITS.snippet) || undefined;
+  const plain = texts.filter(({ type }) => type === "text/plain");
+  const html = texts.filter(({ type }) => type === "text/html");
+  // Some senders add a plain text part that is empty.
+  for (const part of [...plain, ...html]) {
+    const text = part.type === "text/html" ? htmlToText(part.read()) : part.read();
+    const snippet = cleanText(text, FIELD_LIMITS.snippet);
+    if (snippet) return snippet;
+  }
+  return undefined;
 }
 
 function textParts(part: MailPart): MailPart[] {

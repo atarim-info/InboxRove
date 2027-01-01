@@ -76,10 +76,11 @@ describe("CommandPolicy", () => {
       headerFields("Date", "Message-ID"),
       peek([atom("TEXT")], [0, 2048]),
       peek([atom("1")], [0, 2048]),
+      peek([atom("TEXT")], [0, 32768]),
     ];
     expect(check("UID FETCH", [range, items])).toBe(
       "UID FETCH 1:5,9,12:* (UID FLAGS INTERNALDATE RFC822.SIZE ENVELOPE X-GM-MSGID " +
-        "BODY.PEEK[HEADER.FIELDS (DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.2048> BODY.PEEK[1]<0.2048>)",
+        "BODY.PEEK[HEADER.FIELDS (DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.2048> BODY.PEEK[1]<0.2048> BODY.PEEK[TEXT]<0.32768>)",
     );
     expect(check("UID FETCH", [range, atom("FLAGS")])).toBe("UID FETCH 1:5,9,12:* (FLAGS)");
   });
@@ -116,6 +117,8 @@ describe("CommandPolicy", () => {
     ["BODY.PEEK[TEXT] with a longer range", peek([atom("TEXT")], [0, 4096])],
     ["BODY.PEEK[TEXT] with an open range", peek([atom("TEXT")], [0])],
     ["BODY.PEEK[TEXT] with a later start", peek([atom("TEXT")], [2048, 2048])],
+    ["BODY.PEEK[1] with the long range", peek([atom("1")], [0, 32768])],
+    ["BODY.PEEK[TEXT] with another range", peek([atom("TEXT")], [0, 32769])],
     ["BODY.PEEK[2]", peek([atom("2")], [0, 2048])],
     ["BODY.PEEK[1] with a second part", peek([atom("1"), atom("2")], [0, 2048])],
     ["header fields without names", headerFields()],

@@ -38,6 +38,9 @@ const PLAIN_FETCH_ITEMS = new Set([
 
 const SNIPPET_SECTIONS = new Set(["TEXT", "1"]);
 const SNIPPET_RANGE = "0.2048";
+/** The most bytes for the snippet of a message whose first 2,048 bytes show no words. */
+export const LONG_SNIPPET_BYTES = 32_768;
+const LONG_SNIPPET_ITEM = `BODY.PEEK[TEXT]<0.${LONG_SNIPPET_BYTES}>`;
 /** The most bytes of the full text. A command with this range can read only one message. */
 export const FULL_TEXT_BYTES = 524_288;
 const FULL_TEXT_ITEM = `BODY.PEEK[TEXT]<0.${FULL_TEXT_BYTES}>`;
@@ -82,7 +85,9 @@ function fetchItemText(item: unknown): string | undefined {
   if (SNIPPET_SECTIONS.has(part) && section.length === 1 && Array.isArray(partial)) {
     const range = partial.join(".");
     const text = `BODY.PEEK[${part}]<${range}>`;
-    return range === SNIPPET_RANGE || text === FULL_TEXT_ITEM ? text : undefined;
+    const isPermitted =
+      range === SNIPPET_RANGE || text === LONG_SNIPPET_ITEM || text === FULL_TEXT_ITEM;
+    return isPermitted ? text : undefined;
   }
   return undefined;
 }

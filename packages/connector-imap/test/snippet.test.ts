@@ -57,6 +57,18 @@ describe("extractSnippet", () => {
     ).toBe("From text");
   });
 
+  it("uses the HTML part if the plain text is empty", () => {
+    expect(
+      snippet(
+        ...multipart(
+          "alternative",
+          "Content-Type: text/plain\r\n\r\n \r\n",
+          "Content-Type: text/html\r\n\r\n<p>From HTML</p>",
+        ),
+      ),
+    ).toBe("From HTML");
+  });
+
   it("uses the HTML part if there is no plain text", () => {
     expect(snippet(...multipart("mixed", "Content-Type: text/html\r\n\r\n<b>Only</b> HTML"))).toBe(
       "Only HTML",

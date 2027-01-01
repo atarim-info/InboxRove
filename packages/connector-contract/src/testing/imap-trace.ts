@@ -17,6 +17,7 @@ const ANY_ARGUMENTS = new Set([
 const FETCH_ITEM = [
   String.raw`BODY\.PEEK\[HEADER\.FIELDS \([A-Z0-9-]+(?: [A-Z0-9-]+)*\)\]`,
   String.raw`BODY\.PEEK\[(?:TEXT|1)\]<0\.2048>`,
+  String.raw`BODY\.PEEK\[TEXT\]<0\.32768>`,
   "FLAGS",
   "INTERNALDATE",
   String.raw`RFC822\.SIZE`,

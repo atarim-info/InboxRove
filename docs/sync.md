@@ -13,6 +13,14 @@ If the worker stops in the middle, the next worker continues with the stored pos
 
 The first pass is a baseline. It reads the messages of the last 30 days, 1,000 at most. It is silent: none of its messages count as new. InboxRove also starts a baseline when the server does not accept the old position any more, for example after a new UIDVALIDITY number.
 
+## The short preview of an IMAP message
+
+1. The worker reads the first 2 KB of the text of each new message.
+2. If these bytes show no words, it reads up to 32 KB of this message. Many designed messages start with a long block of style data.
+3. It stores 200 characters at most, and drops the other bytes. The message stays unread at the provider.
+
+Some messages stay without a preview, for example a message with only a picture. The log then has the number of bytes and the types of the parts, but no mail text.
+
 ## Important messages
 
 You can mark a message with a star. The star is only in InboxRove.
