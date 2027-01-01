@@ -1,0 +1,53 @@
+# For a server on the internet, together with compose.pilot.yaml. See docs/runbook/server.md.
+# Traefik (the HTTPS proxy of the server) is not part of this file. It must run already.
+#
+# The web page is open only for the networks in WEB_ALLOWED_NETWORKS. Only the BFF is open for
+# everybody, because the phone has no fixed address. The BFF and the API check each request.
+
+services:
+  api:
+    environment:
+      PHONE_URL: https://${PHONE_HOST:?Set the host name for the phone}
+      ALLOWED_ORIGINS: https://${WEB_HOST:?Set the host name for the web page}
+    networks:
+      database:
+      web:
+        # Another program in the network of Traefik can have the name "api".
+        aliases: [inboxrove-api]
+
+  web:
+    # Without a port, the only way in is Traefik.
+    ports: !reset []
+    networks: [web, proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK:?Set the Docker network of Traefik}
+      traefik.http.routers.inboxrove-web.rule: Host(`${WEB_HOST}`)
+      traefik.http.routers.inboxrove-web.entrypoints: ${PROXY_ENTRYPOINT:-websecure}
+      traefik.http.routers.inboxrove-web.tls: "true"
+      traefik.http.routers.inboxrove-web.tls.certresolver: ${PROXY_CERT_RESOLVER:?Set the certificate resolver of Traefik}
+      traefik.http.routers.inboxrove-web.middlewares: inboxrove-web-networks
+      traefik.http.middlewares.inboxrove-web-networks.ipallowlist.sourcerange: ${WEB_ALLOWED_NETWORKS:?Set the networks that can open the web page}
+      traefik.http.services.inboxrove-web.loadbalancer.server.port: "8080"
+
+  mobile-bff:
+    profiles: !reset []
+    ports: !reset []
+    networks: [web, proxy]
+    environment:
+      BFF_API_URL: http://inboxrove-api:3000
+      # Only Traefik can tell the address of the phone. Else all phones share one limit.
+      BFF_TRUSTED_PROXIES: ${PROXY_SUBNET:?Set the subnet of the Docker network of Traefik}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK}
+      traefik.http.routers.inboxrove-phone.rule: Host(`${PHONE_HOST}`) && PathPrefix(`/api/`)
+      traefik.http.routers.inboxrove-phone.entrypoints: ${PROXY_ENTRYPOINT:-websecure}
+      traefik.http.routers.inboxrove-phone.tls: "true"
+      traefik.http.routers.inboxrove-phone.tls.certresolver: ${PROXY_CERT_RESOLVER}
+      traefik.http.services.inboxrove-phone.loadbalancer.server.port: "3001"
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK}

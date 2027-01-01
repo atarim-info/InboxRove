@@ -132,4 +132,4 @@ The [key runbook](keys.md) has more information, for example about old keys.
 
 ## Access from another computer
 
-This runbook does not include it. The port is open only for this computer. For another computer, you need a private network (VPN) and an address with TLS. Set `PILOT_ORIGIN` to that address, for example `https://mail.example.test`.
+For a server on the internet, see the [server runbook](server.md). For a computer at home, this runbook does not include it. The port is open only for this computer. For another computer, you need a private network (VPN) and an address with TLS. Set `PILOT_ORIGIN` to that address, for example `https://mail.example.test`.

@@ -10,6 +10,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+/infra/server.env
 /secrets/
 
 # The pilot installation: secrets, backups and settings. Never commit these.

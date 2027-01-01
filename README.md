@@ -106,7 +106,7 @@ To use the real API instead of the mock server:
 
 ## Install
 
-To use InboxRove on your computer, follow the [pilot runbook](docs/runbook/pilot.md). You need only Docker and Git. To read Gmail without an app password, see [Sign in with Google](docs/runbook/google-sign-in.md).
+To use InboxRove on your computer, follow the [pilot runbook](docs/runbook/pilot.md). You need only Docker and Git. To read Gmail without an app password, see [Sign in with Google](docs/runbook/google-sign-in.md). For a server on the internet, follow the [server runbook](docs/runbook/server.md).
 
 `pnpm test:pilot` does the steps of this runbook in a separate Docker project. It removes the project at the end.
 
