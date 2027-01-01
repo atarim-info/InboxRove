@@ -1,7 +1,7 @@
 import type { Account } from "@inboxrove/api-types";
+import type { MessageFilter } from "@inboxrove/client";
 import { Link } from "react-router";
 import { Button, LINK_BUTTON_CLASS } from "../components/controls.js";
-import type { MessageFilter } from "./load-messages.js";
 
 /** Tells why the list has no messages, and what the owner can do. */
 export function EmptyList({

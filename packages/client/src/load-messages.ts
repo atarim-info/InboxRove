@@ -1,5 +1,5 @@
 import type { Message, Operations } from "@inboxrove/api-types";
-import type { ApiClient } from "../api/client.js";
+import type { ApiClient } from "./request.js";
 
 export interface MessageFilter {
   /** Null for all accounts. */

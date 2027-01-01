@@ -1,8 +1,8 @@
 import type { Message } from "@inboxrove/api-types";
+import { senderName, subjectText } from "@inboxrove/client";
 import { useId } from "react";
 import { EnvelopeIcon } from "../components/icons.js";
 import { formatDateTime, formatListTime } from "../format-time.js";
-import { senderName, subjectText } from "./message-text.js";
 import { StarButton } from "./StarButton.js";
 
 /**

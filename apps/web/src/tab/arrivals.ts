@@ -1,4 +1,4 @@
-import type { AccountCounts } from "../messages/load-messages.js";
+import type { AccountCounts } from "@inboxrove/client";
 
 export interface Arrival {
   readonly accountId: string;

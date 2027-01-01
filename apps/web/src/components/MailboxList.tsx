@@ -1,9 +1,11 @@
 import type { Account } from "@inboxrove/api-types";
-import { connectorName, describeAccount } from "../accounts/account-state.js";
+import {
+  type AccountCounts,
+  type MailboxOrder,
+  connectorName,
+  describeAccount,
+} from "@inboxrove/client";
 import { StateDot } from "../accounts/StateDot.js";
-import type { AccountCounts } from "../messages/load-messages.js";
-
-export type MailboxOrder = "name" | "domain";
 
 const ORDER_KEY = "inboxrove.mailbox-order";
 
@@ -22,19 +24,6 @@ export function saveOrder(order: MailboxOrder): void {
   } catch {
     // The order is then correct only until the next reload.
   }
-}
-
-/** For a label without an address, such as "Work". */
-function domainOf({ connectorKind, username }: Account): string {
-  return connectorKind === "gmail" ? "gmail.com" : (username?.split("@")[1] ?? "");
-}
-
-export function sortAccounts(accounts: readonly Account[], order: MailboxOrder): Account[] {
-  const keyOf = (account: Account): string => {
-    const [name = "", domain = ""] = account.label.split("@");
-    return order === "domain" ? `${domain || domainOf(account)}@${name}` : `${name}@${domain}`;
-  };
-  return [...accounts].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
 }
 
 const GRID = "grid grid-cols-[minmax(0,1fr)_3rem_2.25rem] items-baseline gap-x-1 px-2";

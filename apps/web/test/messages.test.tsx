@@ -1,14 +1,12 @@
 // @vitest-environment happy-dom
 import type { Account, Message, MessageText } from "@inboxrove/api-types";
+import { nextCheckText, senderName, sortAccounts } from "@inboxrove/client";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.js";
-import { sortAccounts } from "../src/components/MailboxList.js";
 import { COUNT_INTERVAL_MS } from "../src/tab/use-new-mail.js";
-import { nextCheckText } from "../src/messages/StatusLine.js";
-import { senderName } from "../src/messages/message-text.js";
 
 const FUTURE = new Date(Date.now() + 300_000).toISOString();
 const makeAccount = (id: string, label: string, fields: Partial<Account> = {}): Account => ({

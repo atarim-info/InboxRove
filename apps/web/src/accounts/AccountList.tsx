@@ -1,5 +1,5 @@
 import type { Account } from "@inboxrove/api-types";
-import { connectorName, describeAccount } from "./account-state.js";
+import { connectorName, describeAccount } from "@inboxrove/client";
 import { StateDot } from "./StateDot.js";
 
 export function AccountList({

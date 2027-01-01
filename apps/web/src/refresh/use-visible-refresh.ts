@@ -1,5 +1,5 @@
+import { type VisibleRefresh, startVisibleRefresh } from "@inboxrove/client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { startVisibleRefresh, type VisibleRefresh } from "./visible-refresh.js";
 
 export interface RefreshedData<T> {
   /** The last good answer. It stays when a later refresh fails. */

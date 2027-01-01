@@ -1,5 +1,5 @@
+import type { AccountCounts } from "@inboxrove/client";
 import { Button } from "../components/controls.js";
-import type { AccountCounts } from "./load-messages.js";
 
 /** Tells how many messages are new, and lets the owner acknowledge them. */
 export function NewMailBar({

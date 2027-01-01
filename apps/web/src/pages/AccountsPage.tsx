@@ -1,3 +1,4 @@
+import { type ApiClient, sortAccounts } from "@inboxrove/client";
 import { useCallback, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { accountColors } from "../accounts/account-color.js";
@@ -8,9 +9,8 @@ import {
   readSelectedAccount,
   saveSelectedAccount,
 } from "../accounts/selected-account.js";
-import type { ApiClient } from "../api/client.js";
 import { ErrorNote, LINK_BUTTON_CLASS } from "../components/controls.js";
-import { readOrder, sortAccounts } from "../components/MailboxList.js";
+import { readOrder } from "../components/MailboxList.js";
 import { Shell } from "../components/Shell.js";
 import { Splitter } from "../components/Splitter.js";
 import { useCheckPoll } from "../refresh/use-check-poll.js";

@@ -1,4 +1,4 @@
-import type { Tone } from "./account-state.js";
+import type { Tone } from "@inboxrove/client";
 
 const TONE_CLASSES: Record<Tone, string> = {
   success: "bg-success",

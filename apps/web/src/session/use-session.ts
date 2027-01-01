@@ -1,5 +1,6 @@
+import { type ApiClient, ApiRequestError } from "@inboxrove/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiRequestError, createApiClient, type ApiClient } from "../api/client.js";
+import { createApiClient } from "../api/client.js";
 
 export type SessionState =
   | { readonly status: "loading" | "signed-out" | "signed-in" }

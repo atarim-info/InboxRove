@@ -1,6 +1,11 @@
 export const REFRESH_INTERVAL_MS = 30_000;
 
-type VisiblePage = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+/** The part of `document` that this needs. The phone app has its own one. */
+export interface VisiblePage {
+  readonly visibilityState: string;
+  addEventListener(type: "visibilitychange", listener: () => void): void;
+  removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
 
 export interface VisibleRefresh {
   /** Refreshes now, unless a refresh runs already. */

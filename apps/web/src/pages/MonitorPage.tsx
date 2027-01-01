@@ -1,28 +1,25 @@
 import type { Account, Message } from "@inboxrove/api-types";
+import {
+  type AccountCounts,
+  type ApiClient,
+  ApiRequestError,
+  type MailboxOrder,
+  type MessageFilter,
+  NO_FILTER,
+  describeAccount,
+  loadMessages,
+  sortAccounts,
+} from "@inboxrove/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { accountColors } from "../accounts/account-color.js";
-import { describeAccount } from "../accounts/account-state.js";
-import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { CheckMailIcon, DetailsIcon } from "../components/icons.js";
-import {
-  MailboxList,
-  readOrder,
-  saveOrder,
-  sortAccounts,
-  type MailboxOrder,
-} from "../components/MailboxList.js";
+import { MailboxList, readOrder, saveOrder } from "../components/MailboxList.js";
 import { Shell } from "../components/Shell.js";
 import { Splitter } from "../components/Splitter.js";
 import { ToolButton } from "../components/Toolbar.js";
 import { EmptyList } from "../messages/EmptyList.js";
-import {
-  NO_FILTER,
-  loadMessages,
-  type AccountCounts,
-  type MessageFilter,
-} from "../messages/load-messages.js";
 import { MessageDetails } from "../messages/MessageDetails.js";
 import { MessageColumns, MessageRow } from "../messages/MessageRow.js";
 import { NewMailBar } from "../messages/NewMailBar.js";

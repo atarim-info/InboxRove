@@ -1,5 +1,5 @@
+import { REFRESH_INTERVAL_MS, startVisibleRefresh } from "@inboxrove/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { REFRESH_INTERVAL_MS, startVisibleRefresh } from "../src/refresh/visible-refresh.js";
 
 class FakePage extends EventTarget {
   visibilityState: DocumentVisibilityState = "visible";

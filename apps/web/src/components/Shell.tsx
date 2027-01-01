@@ -1,6 +1,6 @@
+import { errorText } from "@inboxrove/client";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { errorText } from "../api/error-text.js";
 import { VERSION } from "../version.js";
 import { ErrorNote } from "./controls.js";
 import { NotifyTool } from "../tab/NotifyTool.js";

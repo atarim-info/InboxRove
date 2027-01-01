@@ -1,5 +1,5 @@
+import type { ApiClient } from "@inboxrove/client";
 import { useCallback, useState } from "react";
-import type { ApiClient } from "../api/client.js";
 import { Button } from "../components/controls.js";
 import { Shell } from "../components/Shell.js";
 import { ConnectPhone, type PairingCode } from "../phones/ConnectPhone.js";

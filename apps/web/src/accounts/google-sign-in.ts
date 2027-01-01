@@ -1,4 +1,4 @@
-import type { ApiClient } from "../api/client.js";
+import type { ApiClient } from "@inboxrove/client";
 
 const GOOGLE_ORIGIN = "https://accounts.google.com";
 

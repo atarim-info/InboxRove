@@ -1,5 +1,5 @@
+import { errorText } from "@inboxrove/client";
 import { useState, type FormEvent } from "react";
-import { errorText } from "../api/error-text.js";
 import { Button, CenteredPage, ErrorNote, TextField } from "../components/controls.js";
 
 export function LoginPage({ signIn }: { readonly signIn: (password: string) => Promise<void> }) {

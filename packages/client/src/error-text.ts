@@ -1,4 +1,4 @@
-import { ApiRequestError, type ApiErrorCode } from "./client.js";
+import { ApiRequestError, type ApiErrorCode } from "./request.js";
 
 const TEXTS: Partial<Record<ApiErrorCode, string>> = {
   invalid_credentials: "The password is not correct.",
